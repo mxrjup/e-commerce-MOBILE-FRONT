@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { type ApiCart, type CartLine, calculateCartTotals, formatPrice, getLineTotalInclTax, normalizeCartItem } from '@/components/pages/cart/cart-logic';
+import { type ApiCart, type CartLine, calculateCartTotals, cartLines, formatPrice, getLineTotalInclTax } from '@/components/pages/cart/cart-logic';
 import { Choice } from '@/components/shared/forms/choice';
 import { SideMenu } from '@/components/shared/navigation/side-menu';
 import { ThemedText } from '@/components/shared/ui/themed-text';
@@ -40,7 +40,7 @@ export function CartPage() {
       // Reading the cart must not trigger a merge. The gateway currently forwards
       // X-Auth-Subject, whereas the merge endpoint still requires X-User-Id.
       const data = await api.get<ApiCart>('/api/cart', { auth: Boolean(user) });
-      setItems((data?.items ?? []).map(normalizeCartItem));
+      setItems(cartLines(data?.items));
       setError('');
     } catch (cause) {
       setItems([]);
