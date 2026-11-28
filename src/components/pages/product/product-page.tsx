@@ -1,18 +1,53 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Choice } from '@/components/shared/forms/choice';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
 import { formatPrice } from '@/components/pages/cart/cart-logic';
-import { LoginTypography, MaxContentWidth, Spacing } from '@/constants/theme';
-import type { ProductDetail } from '@/services/product-detail';
+import { ControlSize, LoginTypography, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import type { ProductDetail, ProductVariant } from '@/services/product-detail';
+import { useApi } from '@/hooks/use-api';
+import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { ProductGallery } from './product-gallery';
-import { availability, descriptionText, productImages, promotion, variantForValue } from './product-logic';
+import { addToCartError, addToCartLabel, availability, descriptionText, productImages, promotion, variantForValue, type AddToCartStatus } from './product-logic';
 import { ProductAccessories, ProductReviews, ProductSection } from './product-sections';
 import { useProduct } from './use-product';
+
+// Adds one unit of the selected variant, as a guest or with the account. Keyed
+// by the variant at the call site, so choosing another one resets the message.
+function AddToCart({ title, variant }: { title: string; variant: ProductVariant }) {
+  const api = useApi();
+  const { user } = useAuth();
+  const theme = useTheme();
+  const [status, setStatus] = useState<AddToCartStatus>('idle');
+  const [error, setError] = useState('');
+  const disabled = !variant.available || status === 'sending';
+
+  async function add() {
+    setStatus('sending');
+    setError('');
+    try {
+      await api.post('/api/cart/items', { variantId: variant.id, quantity: 1 }, { auth: Boolean(user) });
+      setStatus('added');
+    } catch (cause) {
+      setStatus('idle');
+      setError(addToCartError(cause));
+    }
+  }
+
+  return <View style={styles.group}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Ajouter ${title} au panier`} accessibilityState={{ disabled, busy: status === 'sending' }}
+      disabled={disabled} onPress={() => void add()}
+      style={({ pressed }) => [styles.addButton, { backgroundColor: theme.accent, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }]}>
+      <ThemedText style={[LoginTypography.button, { color: theme.onAccent }]}>{addToCartLabel(variant, status)}</ThemedText>
+    </Pressable>
+    {status === 'added' && <ThemedText accessibilityLiveRegion="polite" testID="add-to-cart-feedback">Ajouté au panier.</ThemedText>}
+    {!!error && <ThemedText accessibilityRole="alert">{error}</ThemedText>}
+  </View>;
+}
 
 function ProductContent({ product }: { product: ProductDetail }) {
   const [selectedId, setSelectedId] = useState(() => (product.variants.find(v => v.available) ?? product.variants[0])?.id);
@@ -42,6 +77,7 @@ function ProductContent({ product }: { product: ProductDetail }) {
       {product.attributes.length === 0 && product.variants.length > 1 && <View style={styles.options}>
         {product.variants.map(v => <Choice key={v.id} label={v.sku} selected={v.id === selectedId} onPress={() => setSelectedId(v.id)} />)}
       </View>}
+      <AddToCart key={variant.id} title={product.title} variant={variant} />
     </>}
     {!variant && <ThemedText>Aucune variante disponible.</ThemedText>}
     <ProductSection title="Description"><ThemedText style={LoginTypography.body}>{description || 'Aucune description disponible.'}</ThemedText></ProductSection>
@@ -82,4 +118,5 @@ const styles = StyleSheet.create({
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   specification: { gap: Spacing.one },
   footer: { borderTopWidth: 1, padding: Spacing.small },
+  addButton: { minHeight: ControlSize.primary, borderRadius: Radius.control, paddingHorizontal: Spacing.four, alignItems: 'center', justifyContent: 'center' },
 });

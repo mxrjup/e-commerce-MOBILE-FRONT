@@ -19,6 +19,25 @@ export function availability(variant?: ProductVariant) {
   return !variant?.available ? 'Indisponible' : variant.lowStock ? 'Stock faible' : 'Disponible';
 }
 
+export type AddToCartStatus = 'idle' | 'sending' | 'added';
+
+// The button names its own state: an unavailable variant cannot be added, and
+// a second tap during the request would add the article twice.
+export function addToCartLabel(variant: ProductVariant | undefined, status: AddToCartStatus) {
+  if (!variant?.available) return 'Indisponible';
+  return status === 'sending' ? 'Ajout en cours…' : 'Ajouter au panier';
+}
+
+// Read from the shape of ApiError (code, status) rather than instanceof: this
+// file stays free of runtime imports, so the logic tests load it directly.
+export function addToCartError(cause: unknown) {
+  const { code, status } = (cause ?? {}) as { code?: string; status?: number };
+  if (code === 'network_error') return 'Impossible de joindre le serveur. Vérifiez votre connexion Internet.';
+  if (status === 409) return 'Stock insuffisant pour ajouter cet article.';
+  if (status === 404) return 'Cet article n’est plus disponible.';
+  return 'Impossible d’ajouter cet article au panier pour le moment.';
+}
+
 export function promotion(variant: ProductVariant) {
   return variant.regularPriceInclTax !== null && variant.regularPriceInclTax > variant.priceInclTax;
 }
