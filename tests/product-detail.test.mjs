@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createApiClient, ApiError } from '../src/services/api-client.ts';
 import { createCatalogApi } from '../src/services/catalog-api.ts';
 import { parseProductDetail } from '../src/services/product-detail.ts';
-import { availability, promotion, variantForValue, productImages, descriptionText, productSlug, clampZoom, unavailableAccessories } from '../src/components/pages/product/product-logic.ts';
+import { availability, promotion, variantForValue, productImages, descriptionText, productSlug, clampZoom, unavailableAccessories, addToCartLabel, addToCartError } from '../src/components/pages/product/product-logic.ts';
 
 // Synthetic fixtures are confined to tests; no application fallback data.
 const variant = { id: 1, sku: 'TEST-B128', values: { Couleur: 'Noir', Capacité: '128 Go' }, priceInclTax: 100, regularPriceInclTax: 120, ecoTaxInclTax: 1, available: true, lowStock: false, images: ['https://example.test/black.jpg'] };
@@ -112,4 +112,18 @@ test('zoom stays between original size and four times magnification', () => {
   assert.equal(clampZoom(0.2), 1);
   assert.equal(clampZoom(2.5), 2.5);
   assert.equal(clampZoom(10), 4);
+});
+
+test('add-to-cart button names its state and explains a refusal in French', () => {
+  const available = { available: true };
+  assert.equal(addToCartLabel(available, 'idle'), 'Ajouter au panier');
+  assert.equal(addToCartLabel(available, 'added'), 'Ajouter au panier');
+  assert.equal(addToCartLabel(available, 'sending'), 'Ajout en cours…');
+  assert.equal(addToCartLabel({ available: false }, 'idle'), 'Indisponible');
+  assert.equal(addToCartLabel(undefined, 'idle'), 'Indisponible');
+  assert.equal(addToCartError({ code: 'http_error', status: 409 }), 'Stock insuffisant pour ajouter cet article.');
+  assert.equal(addToCartError({ code: 'http_error', status: 404 }), 'Cet article n’est plus disponible.');
+  assert.equal(addToCartError({ code: 'network_error', status: 0 }), 'Impossible de joindre le serveur. Vérifiez votre connexion Internet.');
+  assert.equal(addToCartError(new Error('boom')), 'Impossible d’ajouter cet article au panier pour le moment.');
+  assert.equal(addToCartError(undefined), 'Impossible d’ajouter cet article au panier pour le moment.');
 });

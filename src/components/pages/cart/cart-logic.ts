@@ -38,6 +38,13 @@ export function normalizeCartItem(item: ApiCartItem): CartLine {
   };
 }
 
+// The server returns the lines in no particular order, and a quantity change
+// can move them. Line ids grow with each addition: sorting by id keeps the
+// order in which the articles were added, whatever the server sends.
+export function cartLines(items: ApiCartItem[] | undefined): CartLine[] {
+  return (items ?? []).map(normalizeCartItem).sort((a, b) => a.id - b.id);
+}
+
 export function getUnitPriceInclTax(item: CartLine): number {
   return item.unitPriceExclTax * (1 + item.vatRate / 100);
 }

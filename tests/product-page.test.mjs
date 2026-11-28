@@ -15,7 +15,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Render the actual TSX with the installed React server renderer. Only platform
 // boundaries, navigation and the request hook are substituted (no new runner).
-function screen(state, params = { id: 'test-slug' }, target) {
+function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
   const actions = [];
   const navigation = [];
   const buttons = [];
@@ -29,11 +29,14 @@ function screen(state, params = { id: 'test-slug' }, target) {
     'expo-image': { Image: native.Image },
     'expo-router': { useLocalSearchParams: () => params, router: {
       replace: path => navigation.push(['replace', path]), push: path => navigation.push(['push', path]),
-    } },
+      navigate: path => navigation.push(['navigate', path]),
+    }, usePathname: () => '/' },
   };
   function load(path) {
-    if (path.endsWith('/use-api') || path.endsWith('\\use-api')) return { useApi: () => null };
-    if (path.endsWith('/use-auth') || path.endsWith('\\use-auth')) return { useAuth: () => ({ ready: true, user: null }) };
+    if (path.endsWith('/use-api') || path.endsWith('\\use-api')) return { useApi: () => deps.api ?? null };
+    if (path.endsWith('/use-auth') || path.endsWith('\\use-auth')) return { useAuth: () => ({ ready: true, user: deps.user ?? null }) };
+    // The side menu reads the session storage of each platform: not under test here.
+    if (path.endsWith('/side-menu') || path.endsWith('\\side-menu')) return { SideMenu: () => null };
     if (path.endsWith('/use-product') || path.endsWith('\\use-product')) return { useProduct: slug => {
       actions.push(['load', slug]);
       return { ...state, retry: () => actions.push(['retry']) };
@@ -60,7 +63,10 @@ function screen(state, params = { id: 'test-slug' }, target) {
     assert.ok(button, `Missing control ${label}`);
     button.onPress();
   }
-  return { html, actions, navigation, press };
+  function control(label) {
+    return buttons.find(p => p.accessibilityLabel === label || renderToStaticMarkup(p.children).includes(label));
+  }
+  return { html, actions, navigation, press, control };
 }
 
 test('route passes its slug to the loader and renders loading state', () => {
@@ -113,4 +119,44 @@ test('search results reuse the catalogue card and open the actual product slug',
   assert.deepEqual(search.navigation, [['push', { pathname: '/product/[id]', params: { id: 'produit-recherche' } }]]);
   const single = screen({}, {}, { file: 'src/components/pages/search/search-product-card.tsx', name: 'SearchProductCard', props: { product: { ...product, variantCount: 1, regularPriceInclTax: null } } });
   assert.doesNotMatch(single.html, /À partir de|30,00/);
+});
+
+const sellable = (available, extra = {}) => ({ data: {
+  id: 1, slug: 'test-slug', title: 'Clavier test', brand: { name: 'Marque' }, category: { name: 'Catégorie' }, description: null,
+  variants: [{ id: 9, sku: 'SKU-9', values: {}, priceInclTax: 100, regularPriceInclTax: null, ecoTaxInclTax: null, available, lowStock: false, images: [] }],
+  attributes: [], specifications: [], ...extra,
+} });
+
+test('product page adds the selected variant to the cart, as a guest or with the account', async () => {
+  for (const user of [null, { id: 'abc' }]) {
+    const calls = [];
+    const api = { post: async (...args) => { calls.push(args); return {}; } };
+    const result = screen(sellable(true), undefined, undefined, { api, user });
+    const button = result.control('Ajouter Clavier test au panier');
+    assert.ok(button, 'Missing add-to-cart button');
+    assert.equal(button.disabled, false);
+    assert.match(result.html, /Ajouter au panier/);
+    assert.match(result.html, /Voir mon panier/, 'The cart link stays in the footer');
+    button.onPress();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.deepEqual(calls, [['/api/cart/items', { variantId: 9, quantity: 1 }, { auth: Boolean(user) }]]);
+  }
+});
+
+test('an unavailable variant cannot be added to the cart', () => {
+  const calls = [];
+  const result = screen(sellable(false), undefined, undefined, { api: { post: async (...args) => calls.push(args) } });
+  const button = result.control('Ajouter Clavier test au panier');
+  assert.ok(button, 'Missing add-to-cart button');
+  assert.equal(button.disabled, true);
+  assert.match(result.html, /Indisponible/);
+  assert.doesNotMatch(result.html, />Ajouter au panier</);
+  assert.deepEqual(calls, []);
+});
+
+test('orders page invites a guest to log in, like the other account pages', () => {
+  const result = screen({}, {}, { file: 'src/components/pages/orders/order-history-page.tsx', name: 'OrderHistoryPage', props: {} });
+  assert.match(result.html, /Connectez-vous pour consulter vos commandes/);
+  result.press('Se connecter');
+  assert.deepEqual(result.navigation.at(-1), ['navigate', '/login']);
 });
