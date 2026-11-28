@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import * as WebBrowser from 'expo-web-browser';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { type ApiCart, type CartLine, formatPrice, getLineTotalInclTax, normalizeCartItem } from '@/components/pages/cart/cart-logic';
+import { type ApiCart, type CartLine, cartLines, formatPrice, getLineTotalInclTax } from '@/components/pages/cart/cart-logic';
 import { AddressForm } from '@/components/pages/profile/address-form';
 import { Choice } from '@/components/shared/forms/choice';
 import { SideMenu } from '@/components/shared/navigation/side-menu';
@@ -74,7 +74,7 @@ export function CheckoutPage() {
       .then(([cartData, nextAddresses]) => {
         if (!active) return;
 
-        setItems((cartData?.items ?? []).map(normalizeCartItem));
+        setItems(cartLines(cartData?.items));
         setAddresses(nextAddresses);
 
         if (nextAddresses.length > 0) {

@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SideMenu } from '@/components/shared/navigation/side-menu';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
-import { LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
@@ -48,6 +48,13 @@ export function OrderHistoryPage() {
       {!user ? (
         <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}> 
           <ThemedText style={LoginTypography.body}>Connectez-vous pour consulter vos commandes.</ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.navigate('/login')}
+            style={({ pressed }) => [styles.primaryButton, { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 }]}
+          >
+            <ThemedText style={[LoginTypography.button, { color: theme.onAccent }]}>Se connecter</ThemedText>
+          </Pressable>
         </View>
       ) : loading ? (
         <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}> 
@@ -123,5 +130,6 @@ const styles = StyleSheet.create({
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTopWidth: 1 },
   totalLabel: { marginRight: 8 },
   badge: { borderRadius: Radius.pill, paddingHorizontal: 10, paddingVertical: 6, alignSelf: 'flex-start' },
+  primaryButton: { minHeight: ControlSize.primary, borderRadius: Radius.control, paddingHorizontal: Spacing.four, alignItems: 'center', justifyContent: 'center' },
   secondaryAction: { minHeight: 44, borderWidth: 1, borderRadius: Radius.control, justifyContent: 'center', alignItems: 'center', paddingVertical: Spacing.small },
 });
