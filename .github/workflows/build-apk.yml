@@ -66,6 +66,13 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Build Android APK (local)
+        env:
+          # Le C++ natif n'est compile que pour les telephones (arm64-v8a, la
+          # quasi-totalite des Android depuis 2017) et les emulateurs sur PC
+          # (x86_64), au lieu de 4 architectures : build bien plus court et APK
+          # plus leger. Un telephone 32 bits (armeabi-v7a) ne peut plus
+          # l'installer, ce qui ne gene pas un APK de test et de demo.
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a,x86_64
         run: >-
           eas build --local --platform android --profile preview
           --non-interactive --output "$RUNNER_TEMP/app.apk"

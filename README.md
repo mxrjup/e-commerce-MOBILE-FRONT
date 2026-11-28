@@ -133,6 +133,26 @@ Il ne se lance plus à chaque push sur `dev`. L'APK est dans les *Artifacts* du
 run (30 jours). La clé de signature reste celle stockée chez Expo, lue avec le
 secret `EXPO_TOKEN` du dépôt.
 
+**Les adresses du serveur** ne viennent pas du `.env`, qui n'est jamais
+versionné : le build lit les variables de l'environnement **`preview`** du
+projet sur expo.dev (*Environment variables*), et les écrit en dur dans l'APK.
+
+| Variable | Valeur pour le déploiement de l'école |
+|---|---|
+| `EXPO_PUBLIC_API_URL` | `https://dams5-03.students.polytech.lange.xyz` |
+| `EXPO_PUBLIC_KEYCLOAK_URL` | `https://dams5-03.students.polytech.lange.xyz/auth` |
+| `EXPO_PUBLIC_KEYCLOAK_REALM` | `ecommerce` |
+| `EXPO_PUBLIC_KEYCLOAK_CLIENT_ID` | `mobile-app` |
+
+Sans elles, l'application retombe sur `10.0.2.2:8080` et `localhost:8180` :
+l'APK ne marche alors que dans un émulateur, avec la stack Docker sur le PC.
+Changer une valeur demande de reconstruire l'APK.
+
+**Architectures** : le C++ natif n'est compilé que pour `arm64-v8a` (les
+téléphones) et `x86_64` (les émulateurs sur PC), pas pour les 4 par défaut :
+le build est plus court et l'APK plus léger, mais un téléphone 32 bits ne peut
+pas l'installer.
+
 Même build sur un poste, avec Android Studio, le SDK et un JDK 17 :
 
 ```bash
