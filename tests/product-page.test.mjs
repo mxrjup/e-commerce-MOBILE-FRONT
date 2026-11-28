@@ -29,11 +29,14 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
     'expo-image': { Image: native.Image },
     'expo-router': { useLocalSearchParams: () => params, router: {
       replace: path => navigation.push(['replace', path]), push: path => navigation.push(['push', path]),
-    } },
+      navigate: path => navigation.push(['navigate', path]),
+    }, usePathname: () => '/' },
   };
   function load(path) {
     if (path.endsWith('/use-api') || path.endsWith('\\use-api')) return { useApi: () => deps.api ?? null };
     if (path.endsWith('/use-auth') || path.endsWith('\\use-auth')) return { useAuth: () => ({ ready: true, user: deps.user ?? null }) };
+    // The side menu reads the session storage of each platform: not under test here.
+    if (path.endsWith('/side-menu') || path.endsWith('\\side-menu')) return { SideMenu: () => null };
     if (path.endsWith('/use-product') || path.endsWith('\\use-product')) return { useProduct: slug => {
       actions.push(['load', slug]);
       return { ...state, retry: () => actions.push(['retry']) };
@@ -149,4 +152,11 @@ test('an unavailable variant cannot be added to the cart', () => {
   assert.match(result.html, /Indisponible/);
   assert.doesNotMatch(result.html, />Ajouter au panier</);
   assert.deepEqual(calls, []);
+});
+
+test('orders page invites a guest to log in, like the other account pages', () => {
+  const result = screen({}, {}, { file: 'src/components/pages/orders/order-history-page.tsx', name: 'OrderHistoryPage', props: {} });
+  assert.match(result.html, /Connectez-vous pour consulter vos commandes/);
+  result.press('Se connecter');
+  assert.deepEqual(result.navigation.at(-1), ['navigate', '/login']);
 });
