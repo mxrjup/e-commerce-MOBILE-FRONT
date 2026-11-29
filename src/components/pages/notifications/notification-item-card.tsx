@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { productHref } from '@/components/pages/product/product-logic';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -104,7 +105,7 @@ export function NotificationItemCard({
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={`Voir le produit : ${notification.title}`}
-          onPress={() => router.push({ pathname: '/product/[id]', params: { id: notification.productSlug! } })}
+          onPress={() => router.push(productHref(notification.productSlug!, notification.variantId))}
           style={({ pressed }) => [
             styles.secondaryButton,
             { backgroundColor: theme.background, borderColor: theme.borderStrong },

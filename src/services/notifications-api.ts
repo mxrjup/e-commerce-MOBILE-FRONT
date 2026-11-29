@@ -26,6 +26,8 @@ export type UserNotification = {
   variantAlert: VariantAlertSummary | null;
   /** The product the notification is about, to open its page; null otherwise or from an older server. */
   productSlug: string | null;
+  /** The variant of a price-drop or back-in-stock notification, to open the page on it; null otherwise. */
+  variantId: number | null;
 };
 
 export type CatalogAlert = {
@@ -196,6 +198,7 @@ export function mapNotificationResponse(raw: unknown): UserNotification {
     createdAt: readString(source.createdAt),
     variantAlert: mapVariantAlertSummary(source.variantAlert),
     productSlug: readNullableString(source.productSlug),
+    variantId: readNullableNumber(source.variantId),
   };
 }
 
