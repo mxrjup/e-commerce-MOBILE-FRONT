@@ -67,7 +67,11 @@ test('Recherche, autocomplétion, fiche et aucun résultat', async ({ page }) =>
 test('Panier : ajouter, augmenter, diminuer et supprimer', async ({ page }) => {
   await page.goto('/cart');
   await expect(page.getByText('Votre panier est vide.', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Ajouter E2E Sac', exact: true }).click();
+  // An empty cart suggests nothing (the suggestions are the accessories of its products): add the bag from its page.
+  await page.goto('/product/e2e-sac');
+  await page.getByRole('button', { name: 'Ajouter E2E Sac au panier', exact: true }).click();
+  await expect(page.getByTestId('add-to-cart-feedback')).toBeVisible();
+  await page.getByRole('button', { name: 'Voir mon panier', exact: true }).click();
   await expect(page.getByTestId('cart-subtotal')).toHaveText('46,80 €');
   await expect(page.getByTestId(/^cart-quantity-/)).toHaveText('1');
   await page.getByRole('button', { name: 'Ajouter 1 E2E Sac', exact: true }).click();
