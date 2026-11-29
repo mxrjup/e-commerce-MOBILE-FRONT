@@ -4,7 +4,6 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CatalogAlertCard } from '@/components/pages/notifications/catalog-alert-card';
-import { CatalogAlertForm } from '@/components/pages/notifications/catalog-alert-form';
 import { SideMenu } from '@/components/shared/navigation/side-menu';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
@@ -14,12 +13,10 @@ import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { getApiErrorMessage } from '@/services/api-client';
 import {
-  createCatalogAlert,
   deleteCatalogAlert,
   fetchCatalogAlerts,
   updateCatalogAlert,
   type CatalogAlert,
-  type CreateCatalogAlertPayload,
   type UpdateCatalogAlertPayload,
 } from '@/services/notifications-api';
 
@@ -38,7 +35,6 @@ export function CatalogAlertsPage() {
   const [result, setResult] = useState<LoadedAlertsState>();
   const [reloadKey, setReloadKey] = useState(0);
   const [activeOnly, setActiveOnly] = useState(false);
-  const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
@@ -47,7 +43,6 @@ export function CatalogAlertsPage() {
   const allAlerts = current?.alerts ?? [];
   const loadError = current?.error ?? '';
   const loading = !!user && !current;
-  const isCreating = !!user && creating;
 
   const visibleAlerts = activeOnly
     ? allAlerts.filter((item) => item.active)
@@ -85,29 +80,6 @@ export function CatalogAlertsPage() {
   function retryLoad() {
     setResult(undefined);
     setReloadKey((value) => value + 1);
-  }
-
-  async function handleCreate(payload: CreateCatalogAlertPayload) {
-    if (!user || busy) return;
-    setBusy(true);
-    setActionError('');
-    setActionSuccess('');
-    try {
-      await createCatalogAlert(api, payload);
-      const refreshed = await fetchCatalogAlerts(api, { activeOnly: false });
-      setResult({
-        user,
-        api,
-        alerts: refreshed,
-        error: '',
-      });
-      setCreating(false);
-      setActionSuccess('Alerte enregistrée.');
-    } catch (cause) {
-      setActionError(getApiErrorMessage(cause));
-    } finally {
-      setBusy(false);
-    }
   }
 
   async function handleUpdate(id: number, payload: UpdateCatalogAlertPayload): Promise<boolean> {
@@ -279,26 +251,26 @@ export function CatalogAlertsPage() {
                     </Pressable>
                   </View>
 
-                  {!isCreating && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Créer une nouvelle alerte"
-                      onPress={() => {
-                        setActionError('');
-                        setActionSuccess('');
-                        setCreating(true);
-                      }}
-                      style={({ pressed }) => [
-                        styles.primaryCompactButton,
-                        { backgroundColor: theme.accent },
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <ThemedText style={[styles.buttonText, { color: theme.onAccent }]}>
-                        Nouvelle alerte
-                      </ThemedText>
-                    </Pressable>
-                  )}
+                </View>
+
+                {/* Une alerte se cree depuis la fiche du produit, qui connait sa variante, son nom et sa TVA. */}
+                <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                  <ThemedText style={LoginTypography.body} themeColor="textSecondary">
+                    Créez une alerte depuis la fiche d’un produit.
+                  </ThemedText>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => router.navigate('/catalog')}
+                    style={({ pressed }) => [
+                      styles.primaryCompactButton,
+                      { backgroundColor: theme.accent },
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <ThemedText style={[styles.buttonText, { color: theme.onAccent }]}>
+                      Voir le catalogue
+                    </ThemedText>
+                  </Pressable>
                 </View>
 
                 {!!actionSuccess && (
@@ -312,7 +284,7 @@ export function CatalogAlertsPage() {
                   </View>
                 )}
 
-                {!!actionError && !isCreating && (
+                {!!actionError && (
                   <View
                     accessibilityLiveRegion="polite"
                     style={[styles.banner, { backgroundColor: theme.dangerSoft }]}
@@ -323,19 +295,7 @@ export function CatalogAlertsPage() {
                   </View>
                 )}
 
-                {isCreating && (
-                  <CatalogAlertForm
-                    submitting={busy}
-                    submitError={actionError}
-                    onSubmit={handleCreate}
-                    onCancel={() => {
-                      setActionError('');
-                      setCreating(false);
-                    }}
-                  />
-                )}
-
-                {visibleAlerts.length === 0 && !isCreating ? (
+                {visibleAlerts.length === 0 ? (
                   <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
                     <ThemedText style={LoginTypography.body} themeColor="textSecondary">
                       {activeOnly

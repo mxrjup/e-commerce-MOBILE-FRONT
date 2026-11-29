@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -5,9 +6,11 @@ import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
-  formatPriceExclTax,
+  alertTargetExclTax,
+  alertTargetText,
+  catalogAlertName,
+  formatAlertTarget,
   getCatalogAlertTypeLabel,
-  parsePositivePrice,
   validateUpdateAlertPrice,
   type CatalogAlert,
   type UpdateCatalogAlertPayload,
@@ -28,18 +31,17 @@ export function CatalogAlertCard({
 }: CatalogAlertCardProps) {
   const theme = useTheme();
   const [editingPrice, setEditingPrice] = useState(false);
-  const [priceInput, setPriceInput] = useState(
-    alert.targetPriceExclTax !== null ? alert.targetPriceExclTax.toFixed(2).replace('.', ',') : ''
-  );
+  // Le client lit et saisit le seuil TTC quand la TVA du produit est connue ; l'API le garde HT.
+  const inclTax = alert.vatRate !== null;
+  const name = catalogAlertName(alert);
+  const [priceInput, setPriceInput] = useState(alertTargetText(alert));
   const [priceError, setPriceError] = useState<string | undefined>();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const priceInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   function openPriceEditor() {
-    setPriceInput(
-      alert.targetPriceExclTax !== null ? alert.targetPriceExclTax.toFixed(2).replace('.', ',') : ''
-    );
+    setPriceInput(alertTargetText(alert));
     setPriceError(undefined);
     setConfirmingDelete(false);
     setEditingPrice(true);
@@ -47,13 +49,13 @@ export function CatalogAlertCard({
 
   async function savePrice() {
     if (busy) return;
-    const error = validateUpdateAlertPrice(priceInput);
+    const error = validateUpdateAlertPrice(priceInput, inclTax);
     setPriceError(error);
     if (error) {
       priceInputRef.current?.focus();
       return;
     }
-    const parsed = parsePositivePrice(priceInput);
+    const parsed = alertTargetExclTax(priceInput, alert.vatRate);
     if (!parsed) return;
 
     const ok = await onUpdate(alert.id, { targetPriceExclTax: parsed });
@@ -104,14 +106,26 @@ export function CatalogAlertCard({
       </View>
 
       <View style={styles.details}>
-        <ThemedText style={styles.variantTitle}>
-          {`Variante #${alert.variantId}`}
-          {alert.productId !== null ? ` · Produit #${alert.productId}` : ''}
-        </ThemedText>
+        {alert.productSlug ? (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Voir le produit ${name}`}
+            onPress={() => router.push({ pathname: '/product/[id]', params: { id: alert.productSlug! } })}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <ThemedText style={styles.variantTitle}>{name}</ThemedText>
+            <ThemedText style={styles.metaText} themeColor="accent">Voir le produit →</ThemedText>
+          </Pressable>
+        ) : (
+          <ThemedText style={styles.variantTitle}>
+            {name}
+            {alert.productName === null && alert.productId !== null ? ` · Produit #${alert.productId}` : ''}
+          </ThemedText>
+        )}
 
-        {alert.alertType === 'PRICE_DROP' && alert.targetPriceExclTax !== null && (
+        {alert.alertType === 'PRICE_DROP' && (
           <ThemedText style={LoginTypography.lead}>
-            {`Seuil cible : ${formatPriceExclTax(alert.targetPriceExclTax)}`}
+            {alert.targetPriceExclTax !== null ? `Seuil cible : ${formatAlertTarget(alert)}` : 'Toute baisse de prix'}
           </ThemedText>
         )}
 
@@ -126,7 +140,7 @@ export function CatalogAlertCard({
       {editingPrice && alert.alertType === 'PRICE_DROP' && (
         <View style={[styles.inlineEditor, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
           <ThemedText style={LoginTypography.label} themeColor="textMuted">
-            Nouveau prix cible HT (€) *
+            {`Nouveau prix cible ${inclTax ? 'TTC' : 'HT'} (€) *`}
           </ThemedText>
           <TextInput
             ref={priceInputRef}
@@ -135,7 +149,7 @@ export function CatalogAlertCard({
               setPriceInput(value);
               if (priceError) setPriceError(undefined);
             }}
-            accessibilityLabel="Nouveau prix cible hors taxes"
+            accessibilityLabel={inclTax ? 'Nouveau prix cible toutes taxes comprises' : 'Nouveau prix cible hors taxes'}
             keyboardType="decimal-pad"
             returnKeyType="done"
             onSubmitEditing={() => void savePrice()}
@@ -199,7 +213,7 @@ export function CatalogAlertCard({
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Confirmer la suppression de l’alerte variante ${alert.variantId}`}
+              accessibilityLabel={`Confirmer la suppression de l’alerte ${name}`}
               accessibilityState={{ disabled: busy, busy }}
               disabled={busy}
               onPress={() => void onDelete(alert.id)}
@@ -236,8 +250,8 @@ export function CatalogAlertCard({
             accessibilityRole="button"
             accessibilityLabel={
               alert.active
-                ? `Mettre en pause l’alerte variante ${alert.variantId}`
-                : `Réactiver l’alerte variante ${alert.variantId}`
+                ? `Mettre en pause l’alerte ${name}`
+                : `Réactiver l’alerte ${name}`
             }
             accessibilityState={{ disabled: busy }}
             disabled={busy}
@@ -256,7 +270,7 @@ export function CatalogAlertCard({
           {alert.alertType === 'PRICE_DROP' && !editingPrice && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Modifier le seuil de prix de l’alerte variante ${alert.variantId}`}
+              accessibilityLabel={`Modifier le seuil de prix de l’alerte ${name}`}
               accessibilityState={{ disabled: busy }}
               disabled={busy}
               onPress={openPriceEditor}
@@ -272,7 +286,7 @@ export function CatalogAlertCard({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Supprimer l’alerte variante ${alert.variantId}`}
+            accessibilityLabel={`Supprimer l’alerte ${name}`}
             accessibilityState={{ disabled: busy }}
             disabled={busy}
             onPress={() => {

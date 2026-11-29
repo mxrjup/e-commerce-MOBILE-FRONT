@@ -1,3 +1,5 @@
+import { getApiErrorMessage } from './api-client.ts';
+
 export type NotificationType = 'VARIANT_ALERT' | 'ORDER_UPDATE' | 'SYSTEM';
 
 export type CatalogAlertType = 'PRICE_DROP' | 'BACK_IN_STOCK';
@@ -22,6 +24,8 @@ export type UserNotification = {
   readAt: string | null;
   createdAt: string;
   variantAlert: VariantAlertSummary | null;
+  /** The product the notification is about, to open its page; null otherwise or from an older server. */
+  productSlug: string | null;
 };
 
 export type CatalogAlert = {
@@ -33,28 +37,28 @@ export type CatalogAlert = {
   active: boolean;
   triggeredAt: string | null;
   createdAt: string;
+  /** Display snapshot taken when the alert was created; null from an older server. */
+  productName: string | null;
+  productSlug: string | null;
+  vatRate: number | null;
 };
 
 export type CreateCatalogAlertPayload = {
   productId?: number;
   variantId: number;
   alertType: CatalogAlertType;
-  targetPriceExclTax?: number;
+  /** PRICE_DROP only; absent or null: any price drop notifies. */
+  targetPriceExclTax?: number | null;
+  /** A display snapshot stored with the alert: the variant designation, its product page and VAT rate (%). */
+  productName?: string;
+  productSlug?: string;
+  vatRate?: number;
 };
 
 export type UpdateCatalogAlertPayload = {
   targetPriceExclTax?: number;
   active?: boolean;
 };
-
-export type CreateAlertFormInput = {
-  productId: string;
-  variantId: string;
-  alertType: CatalogAlertType;
-  targetPriceExclTax: string;
-};
-
-export type CreateAlertFormErrors = Partial<Record<'variantId' | 'productId' | 'targetPriceExclTax', string>>;
 
 type HttpClient = {
   get: <T>(path: string, options?: { signal?: AbortSignal }) => Promise<T>;
@@ -109,13 +113,6 @@ export function formatPriceExclTax(amount: number): string {
   return `${amount.toFixed(2).replace('.', ',')} € HT`;
 }
 
-export function parsePositiveIntegerId(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const parsed = Number.parseInt(trimmed, 10);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
-
 export function parsePositivePrice(raw: string): number | null {
   const normalized = raw.trim().replace(/\s+/g, '').replace(',', '.');
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
@@ -123,29 +120,53 @@ export function parsePositivePrice(raw: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0.01 ? Math.round(parsed * 100) / 100 : null;
 }
 
-export function validateCreateAlertInput(input: CreateAlertFormInput): CreateAlertFormErrors {
-  const errors: CreateAlertFormErrors = {};
-
-  if (!parsePositiveIntegerId(input.variantId)) {
-    errors.variantId = 'Saisissez un identifiant de variante valide (nombre entier positif).';
-  }
-
-  if (input.productId.trim().length > 0 && !parsePositiveIntegerId(input.productId)) {
-    errors.productId = 'L’identifiant produit doit être un nombre entier positif.';
-  }
-
-  if (input.alertType === 'PRICE_DROP' && !parsePositivePrice(input.targetPriceExclTax)) {
-    errors.targetPriceExclTax = 'Saisissez un prix cible HT supérieur ou égal à 0,01 €.';
-  }
-
-  return errors;
-}
-
-export function validateUpdateAlertPrice(rawPrice: string): string | undefined {
+export function validateUpdateAlertPrice(rawPrice: string, inclTax = false): string | undefined {
   if (!parsePositivePrice(rawPrice)) {
-    return 'Saisissez un prix cible HT supérieur ou égal à 0,01 €.';
+    return `Saisissez un prix cible ${inclTax ? 'TTC' : 'HT'} supérieur ou égal à 0,01 €.`;
   }
   return undefined;
+}
+
+const cents = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
+
+/** HT to TTC with the product's VAT rate (%), rounded to the cent. */
+export function priceInclTax(exclTax: number, vatRate: number): number {
+  return cents(exclTax * (1 + vatRate / 100));
+}
+
+/** TTC typed by the customer back to HT, as the API stores the target, rounded to the cent. */
+export function priceExclTax(inclTax: number, vatRate: number): number {
+  return cents(inclTax / (1 + vatRate / 100));
+}
+
+export function formatPriceInclTax(amount: number): string {
+  return `${amount.toFixed(2).replace('.', ',')} € TTC`;
+}
+
+/** The product's name, or « Variante #id » for an alert created before the snapshot existed. */
+export function catalogAlertName(alert: Pick<CatalogAlert, 'productName' | 'variantId'>): string {
+  return alert.productName ?? `Variante #${alert.variantId}`;
+}
+
+/** The target as the customer reads and types it: TTC when the VAT rate is known, else HT as before. */
+export function alertTargetText(alert: Pick<CatalogAlert, 'targetPriceExclTax' | 'vatRate'>): string {
+  if (alert.targetPriceExclTax === null) return '';
+  const amount = alert.vatRate === null ? alert.targetPriceExclTax : priceInclTax(alert.targetPriceExclTax, alert.vatRate);
+  return amount.toFixed(2).replace('.', ',');
+}
+
+export function formatAlertTarget(alert: Pick<CatalogAlert, 'targetPriceExclTax' | 'vatRate'>): string {
+  if (alert.targetPriceExclTax === null) return '';
+  return alert.vatRate === null
+    ? formatPriceExclTax(alert.targetPriceExclTax)
+    : formatPriceInclTax(priceInclTax(alert.targetPriceExclTax, alert.vatRate));
+}
+
+/** The typed target, sent HT: converted from TTC when the VAT rate is known. Null when it is not a price. */
+export function alertTargetExclTax(raw: string, vatRate: number | null): number | null {
+  const typed = parsePositivePrice(raw);
+  if (typed === null) return null;
+  return vatRate === null ? typed : priceExclTax(typed, vatRate);
 }
 
 export function mapVariantAlertSummary(raw: unknown): VariantAlertSummary | null {
@@ -174,6 +195,7 @@ export function mapNotificationResponse(raw: unknown): UserNotification {
     readAt: readNullableString(source.readAt),
     createdAt: readString(source.createdAt),
     variantAlert: mapVariantAlertSummary(source.variantAlert),
+    productSlug: readNullableString(source.productSlug),
   };
 }
 
@@ -201,6 +223,9 @@ export function mapCatalogAlertResponse(raw: unknown): CatalogAlert {
     active: Boolean(source.active),
     triggeredAt: readNullableString(source.triggeredAt),
     createdAt: readString(source.createdAt),
+    productName: readNullableString(source.productName),
+    productSlug: readNullableString(source.productSlug),
+    vatRate: readNullableNumber(source.vatRate),
   };
 }
 
@@ -250,11 +275,24 @@ export async function fetchCatalogAlerts(
 }
 
 export async function createCatalogAlert(
-  api: HttpClient,
+  api: Pick<HttpClient, 'post'>,
   payload: CreateCatalogAlertPayload
 ): Promise<CatalogAlert> {
   const data = await api.post<unknown>('/api/v1/notifications/alerts', payload);
   return mapCatalogAlertResponse(data);
+}
+
+export const ALERT_CREATED = 'Alerte créée. Retrouvez-la dans Notifications › Alertes.';
+export const ALERT_ALREADY_FOLLOWED = 'Vous suivez déjà ce produit.';
+
+/** Creates the alert and says how it went, for the product page. 409: an active alert of this type already exists. */
+export async function followVariant(api: Pick<HttpClient, 'post'>, payload: CreateCatalogAlertPayload): Promise<string> {
+  try {
+    await createCatalogAlert(api, payload);
+    return ALERT_CREATED;
+  } catch (cause) {
+    return (cause as { status?: number } | null)?.status === 409 ? ALERT_ALREADY_FOLLOWED : getApiErrorMessage(cause);
+  }
 }
 
 export async function updateCatalogAlert(

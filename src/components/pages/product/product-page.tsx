@@ -11,6 +11,7 @@ import type { ProductDetail, ProductVariant } from '@/services/product-detail';
 import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
+import { ProductAlert } from './product-alert';
 import { ProductGallery } from './product-gallery';
 import { addToCartError, addToCartLabel, availability, descriptionText, productImages, promotion, variantForValue, variantLabel, type AddToCartStatus } from './product-logic';
 import { ProductAccessories, ProductReviews, ProductSection } from './product-sections';
@@ -81,6 +82,7 @@ function ProductContent({ product, variant, onSelect }: {
         <ThemedText testID="product-availability">{availability(variant)}</ThemedText>
         <ThemedText themeColor="textSecondary">Référence : {variant.sku}</ThemedText>
       </View>
+      <ProductAlert key={variant.id} product={product} variant={variant} />
       {product.attributes.map((attribute, index) => <View key={attribute.name} style={styles.group}>
         <ThemedText style={LoginTypography.button}>{attribute.name} : {variant.values[attribute.name]}</ThemedText>
         <View style={styles.options}>{attribute.values.map(value => {
