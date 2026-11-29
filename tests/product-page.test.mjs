@@ -43,7 +43,7 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
   };
   function load(path) {
     if (path.endsWith('/use-api') || path.endsWith('\\use-api')) return { useApi: () => deps.api ?? null };
-    if (path.endsWith('/use-auth') || path.endsWith('\\use-auth')) return { useAuth: () => ({ ready: true, user: deps.user ?? null }) };
+    if (path.endsWith('/use-auth') || path.endsWith('\\use-auth')) return { useAuth: () => ({ ready: true, user: deps.user ?? null, ...deps.auth }) };
     // The side menu reads the session storage of each platform: not under test here.
     if (path.endsWith('/side-menu') || path.endsWith('\\side-menu')) return { SideMenu: () => null };
     if (path.endsWith('/use-product') || path.endsWith('\\use-product')) return { useProduct: slug => {
@@ -319,4 +319,18 @@ test('the accessories of a product are compact catalog cards that open their pro
   assert.doesNotMatch(section, /Voir le produit →|Housses/);
   result.labelled('Voir Câble test').onPress();
   assert.deepEqual(result.navigation, [['push', { pathname: '/product/[id]', params: { id: 'cable-test' } }]]);
+});
+
+test('sign-in and registration offer the e-mail only, and start it as before', () => {
+  for (const mode of ['login', 'register']) {
+    const calls = [];
+    const auth = { busy: false, activeProvider: null, error: '', signIn: async (...args) => calls.push(['signIn', ...args]), register: async (...args) => calls.push(['register', ...args]) };
+    const result = screen({}, {}, { file: 'src/components/pages/login/auth-methods.tsx', name: 'AuthMethods', props: { mode, onSwitchMode: () => {} } }, { auth });
+    assert.doesNotMatch(result.html, /Google|Apple|>ou</, mode);
+    const label = mode === 'register' ? 'S’inscrire avec un e-mail' : 'Continuer avec un e-mail';
+    result.labelled(label).onPress();
+    assert.deepEqual(calls, [mode === 'register' ? ['register', 'email'] : ['signIn', { mode: 'login', provider: 'email' }]]);
+  }
+  const register = screen({}, {}, { file: 'src/components/pages/login/auth-methods.tsx', name: 'AuthMethods', props: { mode: 'register', onSwitchMode: () => {} } }, { auth: { busy: false } });
+  assert.match(register.html, /Créez votre compte client en quelques secondes avec votre adresse e-mail\./);
 });

@@ -1,6 +1,7 @@
 export type KeycloakConfig = { issuer: string; clientId: string };
 export type AuthMode = 'login' | 'register';
-export type AuthProviderId = 'email' | 'google' | 'apple';
+// Connexion par e-mail uniquement : les fournisseurs Google et Apple ont ete retires.
+export type AuthProviderId = 'email';
 
 export type Tokens = {
   access_token: string;
@@ -28,15 +29,7 @@ export function buildAuthorizationUrl(
   options: { mode?: AuthMode; provider?: AuthProviderId } = {},
 ): string {
   const mode = options.mode ?? 'login';
-  const provider = options.provider ?? 'email';
   const url = new URL(baseAuthUrl);
-
-  url.searchParams.delete('kc_idp_hint');
-
-  if (provider === 'google' || provider === 'apple') {
-    url.searchParams.set('kc_idp_hint', provider);
-    return url.toString();
-  }
 
   if (mode === 'register') {
     url.pathname = url.pathname.replace(/\/protocol\/openid-connect\/auth$/, '/protocol/openid-connect/registrations');

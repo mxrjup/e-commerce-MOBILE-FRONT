@@ -29,15 +29,3 @@ test('builds email registration URL targeting Keycloak registrations endpoint', 
   assert.equal(result.searchParams.has('kc_idp_hint'), false);
   assert.equal(result.searchParams.get('code_challenge'), 'abc123');
 });
-
-test('sets kc_idp_hint for Google and Apple in both login and register modes', () => {
-  for (const provider of ['google', 'apple']) {
-    for (const mode of ['login', 'register']) {
-      const result = new URL(buildAuthorizationUrl(baseAuthUrl, { mode, provider }));
-      assert.equal(result.pathname, '/realms/ecommerce/protocol/openid-connect/auth');
-      assert.equal(result.searchParams.get('kc_idp_hint'), provider);
-      assert.equal(result.searchParams.get('code_challenge'), 'abc123');
-      assert.equal(result.searchParams.get('state'), 'xyz789');
-    }
-  }
-});
