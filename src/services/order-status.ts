@@ -61,7 +61,8 @@ export type OrderHistoryEntry = {
 };
 
 const STATUS_LABELS: Record<OrderStatusKey, string> = {
-  NEW: 'Commande confirmée',
+  // NEW : commande creee, paiement Stripe pas encore confirme (IN_PREPARATION une fois payee).
+  NEW: 'En attente de paiement',
   IN_PREPARATION: 'En préparation',
   SHIPPED: 'Expédiée',
   DELIVERED: 'Livrée',

@@ -4,7 +4,8 @@ import test from 'node:test';
 import { getOrderStatusLabel, getTrackingTimeline, getOrderHistoryData } from '../src/services/order-status.ts';
 
 test('order status labels and tracking steps match the mobile flow', () => {
-  assert.equal(getOrderStatusLabel('NEW'), 'Commande confirmée');
+  // Une commande NEW n'est pas encore payee : elle ne doit pas se dire confirmee.
+  assert.equal(getOrderStatusLabel('NEW'), 'En attente de paiement');
   assert.equal(getOrderStatusLabel('IN_PREPARATION'), 'En préparation');
   assert.equal(getOrderStatusLabel('SHIPPED'), 'Expédiée');
   assert.equal(getOrderStatusLabel('DELIVERED'), 'Livrée');
