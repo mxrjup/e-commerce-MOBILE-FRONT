@@ -1,3 +1,5 @@
+import { getApiErrorMessage } from './api-client.ts';
+
 export type NotificationType = 'VARIANT_ALERT' | 'ORDER_UPDATE' | 'SYSTEM';
 
 export type CatalogAlertType = 'PRICE_DROP' | 'BACK_IN_STOCK';
@@ -39,7 +41,12 @@ export type CreateCatalogAlertPayload = {
   productId?: number;
   variantId: number;
   alertType: CatalogAlertType;
-  targetPriceExclTax?: number;
+  /** PRICE_DROP only; absent or null: any price drop notifies. */
+  targetPriceExclTax?: number | null;
+  /** A display snapshot stored with the alert: the variant designation, its product page and VAT rate (%). */
+  productName?: string;
+  productSlug?: string;
+  vatRate?: number;
 };
 
 export type UpdateCatalogAlertPayload = {
@@ -255,6 +262,19 @@ export async function createCatalogAlert(
 ): Promise<CatalogAlert> {
   const data = await api.post<unknown>('/api/v1/notifications/alerts', payload);
   return mapCatalogAlertResponse(data);
+}
+
+export const ALERT_CREATED = 'Alerte créée. Retrouvez-la dans Notifications › Alertes.';
+export const ALERT_ALREADY_FOLLOWED = 'Vous suivez déjà ce produit.';
+
+/** Creates the alert and says how it went, for the product page. 409: an active alert of this type already exists. */
+export async function followVariant(api: Pick<HttpClient, 'post'>, payload: CreateCatalogAlertPayload): Promise<string> {
+  try {
+    await api.post<unknown>('/api/v1/notifications/alerts', payload);
+    return ALERT_CREATED;
+  } catch (cause) {
+    return (cause as { status?: number } | null)?.status === 409 ? ALERT_ALREADY_FOLLOWED : getApiErrorMessage(cause);
+  }
 }
 
 export async function updateCatalogAlert(

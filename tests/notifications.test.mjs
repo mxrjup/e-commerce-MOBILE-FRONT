@@ -217,3 +217,17 @@ test('notification and catalog alert API helpers call expected endpoints', async
     globalThis.fetch = originalFetch;
   }
 });
+test('following a variant says it is created, already followed, or why it failed', async () => {
+  const { ALERT_ALREADY_FOLLOWED, ALERT_CREATED, followVariant } = await import('../src/services/notifications-api.ts');
+  const { ApiError } = await import('../src/services/api-client.ts');
+  const payload = { alertType: 'BACK_IN_STOCK', variantId: 6, productId: 12, productName: 'Sony WH-1000XM5 - Argent', productSlug: 'sony-wh-1000xm5', vatRate: 20 };
+  const sent = [];
+  assert.equal(await followVariant({ post: async (...args) => { sent.push(args); return {}; } }, payload), ALERT_CREATED);
+  assert.deepEqual(sent, [['/api/v1/notifications/alerts', payload]]);
+  assert.equal(ALERT_CREATED, 'Alerte créée. Retrouvez-la dans Notifications › Alertes.');
+  const refusing = (error) => ({ post: async () => { throw error; } });
+  assert.equal(await followVariant(refusing(new ApiError('http_error', 'Conflict', 409)), payload), ALERT_ALREADY_FOLLOWED);
+  assert.equal(ALERT_ALREADY_FOLLOWED, 'Vous suivez déjà ce produit.');
+  assert.equal(await followVariant(refusing(new ApiError('http_error', 'Down', 503)), payload), 'Le service est temporairement indisponible.');
+  assert.equal(await followVariant(refusing(new ApiError('network_error', 'Offline')), payload), 'Impossible de joindre le serveur. Vérifiez votre connexion Internet.');
+});

@@ -418,3 +418,45 @@ test('cart lines and suggestions show the product photo, or the catalog placehol
   const card = screen({}, {}, { file: 'src/components/shared/catalog/catalog-products.tsx', name: 'ProductLink', props: { product: accessoryCard({}) } });
   assert.match(card.html, /Image indisponible/);
 });
+
+const headset = (available) => sellable(available, {
+  id: 12, slug: 'sony-wh-1000xm5', title: 'Sony WH-1000XM5', vatRate: 20,
+  attributes: [{ name: 'Couleur', values: ['Argent'] }],
+  variants: [{ id: 6, sku: 'WH-ARG', values: { Couleur: 'Argent' }, priceInclTax: 380.11, regularPriceInclTax: null, ecoTaxInclTax: null, available, lowStock: false, images: [] }],
+});
+
+test('a signed-in customer follows a price drop or a return to stock from the product page', async () => {
+  for (const [available, label, alertType] of [[true, 'Me prévenir d’une baisse de prix', 'PRICE_DROP'], [false, 'M’avertir du retour en stock', 'BACK_IN_STOCK']]) {
+    const calls = [];
+    const api = { post: async (...args) => { calls.push(args); return { id: 1 }; } };
+    const result = screen(headset(available), undefined, undefined, { api, user: { sub: 'u1' } });
+    assert.match(result.html, /Être averti/);
+    const footer = result.html.slice(result.html.indexOf('data-testid="product-footer"'));
+    assert.doesNotMatch(footer, /Être averti/, 'Not in the fixed footer');
+    result.labelled(label).onPress();
+    await tick();
+    assert.deepEqual(calls, [['/api/v1/notifications/alerts', { alertType, variantId: 6, productId: 12,
+      productName: 'Sony WH-1000XM5 - Argent', productSlug: 'sony-wh-1000xm5', vatRate: 20 }]]);
+    assert.equal('targetPriceExclTax' in calls[0][1], false, 'Any price drop: no target');
+    assert.deepEqual(result.navigation, []);
+  }
+});
+
+test('a single variant without values is followed under the product title alone', async () => {
+  const calls = [];
+  const result = screen(sellable(true, { vatRate: 5.5 }), undefined, undefined, { api: { post: async (...args) => { calls.push(args); return {}; } }, user: { sub: 'u1' } });
+  result.labelled('Me prévenir d’une baisse de prix').onPress();
+  await tick();
+  assert.equal(calls[0][1].productName, 'Clavier test');
+  assert.equal(calls[0][1].vatRate, 5.5);
+});
+
+test('a guest is invited to log in to be notified, and nothing is sent', async () => {
+  const calls = [];
+  const result = screen(headset(false), undefined, undefined, { api: { post: async (...args) => calls.push(args) } });
+  assert.doesNotMatch(result.html, /M’avertir du retour en stock|Me prévenir/);
+  result.labelled('Se connecter pour être averti').onPress();
+  await tick();
+  assert.deepEqual(result.navigation, [['push', '/login']]);
+  assert.deepEqual(calls, []);
+});

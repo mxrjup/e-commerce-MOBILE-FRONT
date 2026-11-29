@@ -1,3 +1,4 @@
+import type { CreateCatalogAlertPayload } from '@/services/notifications-api';
 import type { ProductDetail, ProductVariant } from '@/services/product-detail';
 
 export function productSlug(param: string | string[] | undefined): string {
@@ -22,6 +23,29 @@ export function availability(variant?: ProductVariant) {
 export type AddToCartStatus = 'idle' | 'sending' | 'added';
 
 /** « Noir, AZERTY »: the values of the variant in the order of the attributes, or its SKU when it has none. */
+/** The name the cart gives a variant: « Sony WH-1000XM5 - Argent », or the title alone without values. */
+export function variantDesignation(product: Pick<ProductDetail, 'title' | 'attributes'>, variant: ProductVariant) {
+  const values = product.attributes.map(attribute => variant.values[attribute.name]).filter(Boolean).join(', ');
+  return values ? `${product.title} - ${values}` : product.title;
+}
+
+export function alertLabel(variant: ProductVariant, signedIn: boolean) {
+  if (!signedIn) return 'Se connecter pour être averti';
+  return variant.available ? 'Me prévenir d’une baisse de prix' : 'M’avertir du retour en stock';
+}
+
+/** Sold out: back in stock. On sale: any price drop (no target). With a display snapshot of the product. */
+export function alertPayload(product: ProductDetail, variant: ProductVariant): CreateCatalogAlertPayload {
+  return {
+    alertType: variant.available ? 'PRICE_DROP' : 'BACK_IN_STOCK',
+    variantId: variant.id,
+    productId: product.id,
+    productName: variantDesignation(product, variant),
+    productSlug: product.slug,
+    vatRate: product.vatRate,
+  };
+}
+
 export function variantLabel(product: Pick<ProductDetail, 'attributes'>, variant: ProductVariant) {
   return product.attributes.map(attribute => variant.values[attribute.name]).filter(Boolean).join(', ') || variant.sku;
 }
