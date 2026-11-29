@@ -8,7 +8,7 @@ import { runInThisContext } from 'node:vm';
 import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { mapOrderHistoryResponse } from '../src/services/order-status.ts';
+import { mapOrderDetailResponse, mapOrderHistoryResponse } from '../src/services/order-status.ts';
 
 const require = createRequire(import.meta.url);
 const native = require('react-native-web');
@@ -229,4 +229,23 @@ test('a failed order detail shows the error and a retry, and no example order', 
   result.press('Réessayer');
   assert.equal(result.updates.length, 1, 'Retry must start a new load');
   assert.equal(result.updates[0](0), 1);
+});
+
+test('the order detail shows the real address, tracking and order date, nothing invented', () => {
+  const api = { get: async () => ({}) };
+  const base = { id: 7, orderNumber: 'CMD-2026-000007', status: 'SHIPPED', deliveryMode: 'STANDARD', totalExclTax: 100, totalInclTax: 120,
+    createdAt: '2026-11-29T12:00:00Z', invoiceUrl: null, items: [], shippingAddressId: 12, carrier: 'Colissimo', trackingNumber: '6A123' };
+  const book = [{ id: 12, label: 'Maison', recipient: 'Ada L', street: '5 rue des Lilas', complement: '', zipCode: '75011', city: 'Paris', country: 'France', isDefault: true }];
+  const render = (order) => screen({}, { id: '7' }, { file: 'src/components/pages/orders/order-detail-page.tsx', name: 'OrderDetailPage', props: {} },
+    { api, initialState: { id: '7', api, attempt: 0, order, error: '' } }).html;
+  const shipped = render(mapOrderDetailResponse(base, book));
+  assert.match(shipped, /Ada L, 5 rue des Lilas, 75011 Paris, France/);
+  assert.match(shipped, /Colissimo · 6A123/);
+  assert.equal(shipped.split('29 novembre 2026').length - 1, 2, 'The order date, in the header and on the first step only');
+  assert.doesNotMatch(shipped, /Aujourd|Demain|En cours de livraison|Livraison terminée|mise à jour|Suivi : CMD/);
+  const waiting = render(mapOrderDetailResponse({ ...base, status: 'IN_PREPARATION', shippingAddressId: 99, carrier: null, trackingNumber: null }, book));
+  assert.match(waiting, /Pas encore expédiée/);
+  assert.match(waiting, /Adresse non disponible/);
+  const delivered = render(mapOrderDetailResponse({ ...base, status: 'DELIVERED', carrier: null, trackingNumber: null }, book));
+  assert.doesNotMatch(delivered, /Suivi :|Pas encore expédiée/);
 });

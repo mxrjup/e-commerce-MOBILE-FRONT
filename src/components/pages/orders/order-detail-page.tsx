@@ -10,7 +10,7 @@ import { ThemedView } from '@/components/shared/ui/themed-view';
 import { LoginTypography, Radius, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useTheme } from '@/hooks/use-theme';
-import { getOrderStatusLabel, getTrackingTimeline, loadOrderDetail, type OrderHistoryEntry } from '@/services/order-status';
+import { formatOrderDate, getOrderStatusLabel, getTrackingLabel, getTrackingTimeline, loadOrderDetail, type OrderDetail } from '@/services/order-status';
 
 export function OrderDetailPage() {
   const theme = useTheme();
@@ -18,7 +18,7 @@ export function OrderDetailPage() {
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const numericId = typeof id === 'string' ? id : Array.isArray(id) ? id[0] : '';
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ id: string; api: typeof api; attempt: number; order: OrderHistoryEntry | null; error: string }>();
+  const [result, setResult] = useState<{ id: string; api: typeof api; attempt: number; order: OrderDetail | null; error: string }>();
   const current = result?.id === numericId && result.api === api && result.attempt === attempt ? result : undefined;
   const order = numericId ? current?.order : null;
   const loading = !!numericId && !current;
@@ -59,7 +59,8 @@ export function OrderDetailPage() {
     </SafeAreaView></ThemedView>;
   }
 
-  const timeline = getTrackingTimeline(order.status);
+  const timeline = getTrackingTimeline(order.status, order.createdAt);
+  const tracking = getTrackingLabel(order);
 
   return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -76,7 +77,7 @@ export function OrderDetailPage() {
           <ThemedText accessibilityRole="header" style={LoginTypography.title}>Suivi de commande</ThemedText>
           <StatusBadge status={order.status} />
         </View>
-        <ThemedText themeColor="textSecondary" style={LoginTypography.body}>{new Date(order.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</ThemedText>
+        <ThemedText themeColor="textSecondary" style={LoginTypography.body}>{formatOrderDate(order.createdAt)}</ThemedText>
       </View>
 
       <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
@@ -94,7 +95,7 @@ export function OrderDetailPage() {
               </View>
               <View style={styles.timelineText}>
                 <ThemedText style={LoginTypography.body}>{step.label}</ThemedText>
-                <ThemedText style={LoginTypography.body} themeColor="textSecondary">{step.date}</ThemedText>
+                {!!step.date && <ThemedText style={LoginTypography.body} themeColor="textSecondary">{step.date}</ThemedText>}
               </View>
             </View>
           ))}
@@ -104,7 +105,7 @@ export function OrderDetailPage() {
       <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
         <ThemedText style={LoginTypography.label} themeColor="textMuted">Livraison</ThemedText>
         <ThemedText style={LoginTypography.body}>Mode : {order.deliveryMode}</ThemedText>
-        <ThemedText style={LoginTypography.body}>Suivi : {order.trackingNumber}</ThemedText>
+        {!!tracking && <ThemedText style={LoginTypography.body}>Suivi : {tracking}</ThemedText>}
         <ThemedText style={LoginTypography.body}>Adresse : {order.shippingAddress}</ThemedText>
       </View>
 
@@ -153,9 +154,9 @@ export function OrderDetailPage() {
   </SafeAreaView></ThemedView>;
 }
 
-function StatusBadge({ status }: { status: OrderHistoryEntry['status'] }) {
+function StatusBadge({ status }: { status: OrderDetail['status'] }) {
   const theme = useTheme();
-  const palette: Record<OrderHistoryEntry['status'], { background: string; text: string }> = {
+  const palette: Record<OrderDetail['status'], { background: string; text: string }> = {
     NEW: { background: theme.backgroundElement, text: theme.text },
     IN_PREPARATION: { background: '#F3EAD9', text: '#7A4C0F' },
     SHIPPED: { background: '#E8F5F0', text: '#1F6E52' },

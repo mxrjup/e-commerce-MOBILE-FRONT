@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { ApiError } from '../src/services/api-client.ts';
-import { getOrderStatusLabel, getTrackingTimeline, invoiceLink, loadOrderDetail, loadOrderHistory, mapOrderDetailResponse, mapOrderHistoryResponse } from '../src/services/order-status.ts';
+import { ADDRESS_UNAVAILABLE, getOrderStatusLabel, getTrackingLabel, getTrackingTimeline, invoiceLink, loadOrderDetail, loadOrderHistory, mapOrderDetailResponse, mapOrderHistoryResponse } from '../src/services/order-status.ts';
 
 test('order status labels and tracking steps match the mobile flow', () => {
   // Une commande NEW n'est pas encore payee : elle ne doit pas se dire confirmee.
@@ -75,4 +75,56 @@ test('a failed detail load gives the error, a missing order gives none, and a re
   assert.equal((await loadOrderDetail(api, '3')).order.orderNumber, 'CMD-2026-000003');
   const missing = { get: async () => { throw new ApiError('http_error', 'La requête a échoué (404).', 404); } };
   assert.deepEqual(await loadOrderDetail(missing, '9'), { order: null, error: '' });
+});
+
+const ORDER = { id: 7, orderNumber: 'CMD-2026-000007', status: 'SHIPPED', deliveryMode: 'STANDARD', totalExclTax: 100,
+  totalInclTax: 120, createdAt: '2026-11-29T12:00:00Z', invoiceUrl: null, items: [], shippingAddressId: 12, carrier: 'Colissimo', trackingNumber: '6A123' };
+const ADDRESSES = [
+  { id: 11, label: 'Bureau', recipient: 'Ada L', street: '1 rue A', complement: '', zipCode: '69001', city: 'Lyon', country: 'France', isDefault: true },
+  { id: 12, label: 'Maison', recipient: 'Ada L', street: '5 rue des Lilas', complement: 'Bât. B', zipCode: '75011', city: 'Paris', country: 'France', isDefault: false },
+];
+const shop = (order, addresses) => ({ get: async (path) => {
+  if (path === '/api/v1/addresses') { if (addresses instanceof Error) throw addresses; return addresses; }
+  assert.equal(path, `/api/orders/${order.id}`);
+  return order;
+} });
+
+test('the order address is the one of the address book, found by its id', async () => {
+  const { order, error } = await loadOrderDetail(shop(ORDER, ADDRESSES), '7');
+  assert.equal(error, '');
+  assert.equal(order.shippingAddress, 'Ada L, 5 rue des Lilas, Bât. B, 75011 Paris, France');
+  assert.doesNotMatch(JSON.stringify(order), /mise à jour/);
+});
+
+test('a deleted or missing address shows as unavailable', async () => {
+  assert.equal((await loadOrderDetail(shop({ ...ORDER, shippingAddressId: 99 }, ADDRESSES), '7')).order.shippingAddress, ADDRESS_UNAVAILABLE);
+  assert.equal((await loadOrderDetail(shop({ ...ORDER, shippingAddressId: null }, ADDRESSES), '7')).order.shippingAddress, ADDRESS_UNAVAILABLE);
+  assert.equal(ADDRESS_UNAVAILABLE, 'Adresse non disponible');
+});
+
+test('a failed address book does not fail the order', async () => {
+  const { order, error } = await loadOrderDetail(shop(ORDER, serverDown()), '7');
+  assert.equal(error, '');
+  assert.equal(order.orderNumber, 'CMD-2026-000007');
+  assert.equal(order.shippingAddress, ADDRESS_UNAVAILABLE);
+});
+
+test('the tracking shows the carrier and number only when the order has a number', () => {
+  const detail = (fields) => mapOrderDetailResponse({ ...ORDER, ...fields });
+  assert.equal(getTrackingLabel(detail({})), 'Colissimo · 6A123');
+  assert.equal(getTrackingLabel(detail({ carrier: null })), '6A123');
+  assert.equal(getTrackingLabel(detail({ status: 'IN_PREPARATION', carrier: null, trackingNumber: null })), 'Pas encore expédiée');
+  assert.equal(getTrackingLabel(detail({ status: 'NEW', carrier: undefined, trackingNumber: '  ' })), 'Pas encore expédiée');
+  for (const status of ['DELIVERED', 'CANCELLED']) {
+    assert.equal(getTrackingLabel(detail({ status, carrier: null, trackingNumber: null })), null, status);
+  }
+  assert.doesNotMatch(JSON.stringify(detail({ trackingNumber: null })), /Suivi CMD/);
+});
+
+test('the timeline has the real order date on its first step and no invented date', () => {
+  const timeline = getTrackingTimeline('DELIVERED', '2026-11-29T12:00:00Z');
+  assert.deepEqual(timeline.map(step => step.date), ['29 novembre 2026', null, null, null]);
+  assert.deepEqual(timeline.map(step => step.state), ['complete', 'complete', 'complete', 'current']);
+  assert.deepEqual(getTrackingTimeline('NEW').map(step => step.date), [null, null, null, null]);
+  assert.doesNotMatch(JSON.stringify(getTrackingTimeline('SHIPPED', ORDER.createdAt)), /Aujourd|Demain|En cours de livraison|Livraison terminée/);
 });
