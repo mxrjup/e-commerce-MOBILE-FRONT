@@ -10,14 +10,15 @@ import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme
 import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
-import { getOrderHistoryData, getOrderStatusLabel, mapOrderHistoryResponse, type ApiOrderHistoryItem, type OrderHistoryEntry } from '@/services/order-status';
+import { getOrderStatusLabel, loadOrderHistory, type OrderHistoryEntry } from '@/services/order-status';
 
 export function OrderHistoryPage() {
   const theme = useTheme();
   const { user } = useAuth();
   const api = useApi();
-  const [result, setResult] = useState<{ user: typeof user; api: typeof api; orders: OrderHistoryEntry[]; error: string }>();
-  const current = user && result?.user === user && result.api === api ? result : undefined;
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ user: typeof user; api: typeof api; attempt: number; orders: OrderHistoryEntry[]; error: string }>();
+  const current = user && result?.user === user && result.api === api && result.attempt === attempt ? result : undefined;
   const orders = current?.orders ?? [];
   const loading = !!user && !current;
   const error = current?.error ?? '';
@@ -25,17 +26,11 @@ export function OrderHistoryPage() {
   useEffect(() => {
     if (!user) return;
     let active = true;
-    api.get<ApiOrderHistoryItem[]>('/api/orders/history')
-      .then((data) => {
-        if (!active) return;
-        setResult({ user, api, orders: mapOrderHistoryResponse(data), error: '' });
-      })
-      .catch((cause) => {
-        if (!active) return;
-        setResult({ user, api, orders: getOrderHistoryData(), error: cause instanceof Error ? cause.message : 'Impossible de charger l’historique.' });
-      });
+    void loadOrderHistory(api).then((loaded) => {
+      if (active) setResult({ user, api, attempt, ...loaded });
+    });
     return () => { active = false; };
-  }, [api, user]);
+  }, [api, user, attempt]);
 
   return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -63,6 +58,13 @@ export function OrderHistoryPage() {
       ) : error ? (
         <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}> 
           <ThemedText style={LoginTypography.body}>{error}</ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setAttempt(value => value + 1)}
+            style={({ pressed }) => [styles.primaryButton, { backgroundColor: theme.accent, opacity: pressed ? 0.8 : 1 }]}
+          >
+            <ThemedText style={[LoginTypography.button, { color: theme.onAccent }]}>Réessayer</ThemedText>
+          </Pressable>
         </View>
       ) : orders.length === 0 ? (
         <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}> 
@@ -93,13 +95,15 @@ export function OrderHistoryPage() {
             <ThemedText style={LoginTypography.lead}>{order.totalInclTax.toFixed(2).replace('.', ',')} €</ThemedText>
           </View>
 
-          <Pressable
+          {/* Pas de facture (commande non payee, ou payee avant les factures) : pas de bouton. */}
+          {!!order.invoiceUrl && <Pressable
             accessibilityRole="button"
-            onPress={() => void Linking.openURL(order.invoiceUrl)}
+            accessibilityLabel={`Voir la facture de la commande ${order.orderNumber}`}
+            onPress={() => void Linking.openURL(order.invoiceUrl!)}
             style={({ pressed }) => [styles.secondaryAction, { borderColor: theme.border, opacity: pressed ? 0.75 : 1 }]}
           >
             <ThemedText style={LoginTypography.button}>Voir la facture</ThemedText>
-          </Pressable>
+          </Pressable>}
         </Pressable>
       ))}
     </ScrollView>

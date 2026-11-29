@@ -16,8 +16,9 @@ import { addToCartError, addToCartLabel, availability, descriptionText, productI
 import { ProductAccessories, ProductReviews, ProductSection } from './product-sections';
 import { useProduct } from './use-product';
 
-// Adds one unit of the selected variant, as a guest or with the account. Keyed
-// by the variant at the call site, so choosing another one resets the message.
+// Adds one unit of the selected variant, as a guest or with the account. Lives in
+// the fixed footer, so it is always on screen; keyed by the variant at the call
+// site, so choosing another one resets the message.
 function AddToCart({ title, variant }: { title: string; variant: ProductVariant }) {
   const api = useApi();
   const { user } = useAuth();
@@ -38,20 +39,27 @@ function AddToCart({ title, variant }: { title: string; variant: ProductVariant 
     }
   }
 
-  return <View style={styles.group}>
+  return <View style={styles.addGroup}>
+    {status === 'added' && <ThemedText accessibilityLiveRegion="polite" testID="add-to-cart-feedback">Ajouté au panier.</ThemedText>}
+    {!!error && <ThemedText accessibilityRole="alert">{error}</ThemedText>}
     <Pressable accessibilityRole="button" accessibilityLabel={`Ajouter ${title} au panier`} accessibilityState={{ disabled, busy: status === 'sending' }}
       disabled={disabled} onPress={() => void add()}
       style={({ pressed }) => [styles.addButton, { backgroundColor: theme.accent, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }]}>
       <ThemedText style={[LoginTypography.button, { color: theme.onAccent }]}>{addToCartLabel(variant, status)}</ThemedText>
     </Pressable>
-    {status === 'added' && <ThemedText accessibilityLiveRegion="polite" testID="add-to-cart-feedback">Ajouté au panier.</ThemedText>}
-    {!!error && <ThemedText accessibilityRole="alert">{error}</ThemedText>}
   </View>;
 }
 
-function ProductContent({ product }: { product: ProductDetail }) {
-  const [selectedId, setSelectedId] = useState(() => (product.variants.find(v => v.available) ?? product.variants[0])?.id);
-  const variant = product.variants.find(v => v.id === selectedId);
+/** The variant shown first: the first one on sale, else the first one. */
+function defaultVariant(product: ProductDetail) {
+  return product.variants.find(v => v.available) ?? product.variants[0];
+}
+
+function ProductContent({ product, variant, onSelect }: {
+  product: ProductDetail;
+  variant: ProductVariant | undefined;
+  onSelect: (variantId: number) => void;
+}) {
   const description = descriptionText(product.description);
   return <>
     <ThemedText themeColor="textSecondary">{product.brand.name} · {product.category.name}</ThemedText>
@@ -70,14 +78,13 @@ function ProductContent({ product }: { product: ProductDetail }) {
         <View style={styles.options}>{attribute.values.map(value => {
           const candidate = variantForValue(product, variant, index, value);
           return <Choice key={value} label={value} accessibilityLabel={`${attribute.name} : ${value}`} selected={variant.values[attribute.name] === value}
-            disabled={!candidate} onPress={() => candidate && setSelectedId(candidate.id)} />;
+            disabled={!candidate} onPress={() => candidate && onSelect(candidate.id)} />;
         })}</View>
       </View>)}
       {product.attributes.length > 1 && <ThemedText themeColor="textSecondary">Les choix suivants s’adaptent aux combinaisons proposées.</ThemedText>}
       {product.attributes.length === 0 && product.variants.length > 1 && <View style={styles.options}>
-        {product.variants.map(v => <Choice key={v.id} label={v.sku} selected={v.id === selectedId} onPress={() => setSelectedId(v.id)} />)}
+        {product.variants.map(v => <Choice key={v.id} label={v.sku} selected={v.id === variant.id} onPress={() => onSelect(v.id)} />)}
       </View>}
-      <AddToCart key={variant.id} title={product.title} variant={variant} />
     </>}
     {!variant && <ThemedText>Aucune variante disponible.</ThemedText>}
     <ProductSection title="Description"><ThemedText style={LoginTypography.body}>{description || 'Aucune description disponible.'}</ThemedText></ProductSection>
@@ -94,15 +101,20 @@ function ProductContent({ product }: { product: ProductDetail }) {
 export function ProductPage({ slug }: { slug: string }) {
   const { data, loading, error, notFound, retry } = useProduct(slug);
   const theme = useTheme();
+  // La variante choisie vit ici : la fiche l'affiche, la barre du bas l'ajoute au panier. Un id qui
+  // n'est pas celui de ce produit (produit change, ou rien choisi) retombe sur la variante par defaut.
+  const [selectedId, setSelectedId] = useState<number>();
+  const variant = data ? data.variants.find(v => v.id === selectedId) ?? defaultVariant(data) : undefined;
   return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
     <ScrollView contentContainerStyle={styles.content}>
       <Choice label="Retour au catalogue" onPress={() => router.replace('/catalog')} />
       {loading && <View accessibilityLiveRegion="polite" style={styles.group}><ActivityIndicator color={theme.accent} /><ThemedText>Chargement du produit…</ThemedText></View>}
       {notFound ? <ThemedText accessibilityRole="header" style={LoginTypography.lead}>Produit introuvable</ThemedText> : error ? <ThemedText accessibilityRole="alert">{error}</ThemedText> : null}
       {(error || notFound) && !!slug && <Choice label="Réessayer" onPress={retry} />}
-      {data && <ProductContent key={data.id} product={data} />}
+      {data && <ProductContent key={data.id} product={data} variant={variant} onSelect={setSelectedId} />}
     </ScrollView>
-    <View style={[styles.footer, { borderColor: theme.border }]}>
+    <View testID="product-footer" style={[styles.footer, { borderColor: theme.border }]}>
+      {data && variant && <AddToCart key={variant.id} title={data.title} variant={variant} />}
       <Choice label="Voir mon panier" onPress={() => router.push('/cart')} />
     </View>
   </SafeAreaView></ThemedView>;
@@ -117,6 +129,8 @@ const styles = StyleSheet.create({
   group: { gap: Spacing.two },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   specification: { gap: Spacing.one },
-  footer: { borderTopWidth: 1, padding: Spacing.small },
+  // « Ajouter au panier » en principal, a gauche ; « Voir mon panier » a cote, en secondaire.
+  footer: { borderTopWidth: 1, padding: Spacing.small, gap: Spacing.small, flexDirection: 'row', alignItems: 'flex-end' },
+  addGroup: { flex: 1, gap: Spacing.one },
   addButton: { minHeight: ControlSize.primary, borderRadius: Radius.control, paddingHorizontal: Spacing.four, alignItems: 'center', justifyContent: 'center' },
 });
