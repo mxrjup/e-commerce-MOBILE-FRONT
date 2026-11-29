@@ -13,7 +13,7 @@ export type UserProfileUpdatePayload = {
   phone: string;
 };
 
-export type UserProfileErrors = Partial<Record<'firstName' | 'lastName', string>>;
+export type UserProfileErrors = Partial<Record<'firstName' | 'lastName' | 'phone', string>>;
 
 export type Address = {
   id: number;
@@ -120,7 +120,25 @@ export function validateUserProfile(input: UserProfileUpdatePayload): UserProfil
   if (!input.lastName.trim()) {
     errors.lastName = 'Le nom est obligatoire.';
   }
+  if (!isValidPhone(input.phone)) {
+    errors.phone = 'Numéro invalide : 8 à 15 chiffres, par exemple 06 12 34 56 78.';
+  }
   return errors;
+}
+
+/** Same rule as user-service: empty, or digits, spaces, dots, dashes, parentheses, a leading +, 8 to 15 digits. */
+export function isValidPhone(phone: string): boolean {
+  const text = phone.trim();
+  if (!text) return true;
+  const digits = text.replace(/\D/g, '').length;
+  return /^\+?[0-9 .()-]+$/.test(text) && digits >= 8 && digits <= 15;
+}
+
+/** Same rule as user-service: 5 digits in France, otherwise 2 to 10 letters, digits, spaces or dashes. */
+export function isValidZipCode(zipCode: string, country: string): boolean {
+  const zip = zipCode.trim();
+  const france = ['france', 'fr'].includes(country.trim().toLowerCase());
+  return france ? /^\d{5}$/.test(zip) : /^[A-Za-z0-9 -]{2,10}$/.test(zip);
 }
 
 export function validateAddress(input: AddressPayload): AddressFieldErrors {
@@ -133,6 +151,10 @@ export function validateAddress(input: AddressPayload): AddressFieldErrors {
   }
   if (!input.zipCode.trim()) {
     errors.zipCode = 'Le code postal est obligatoire.';
+  } else if (!isValidZipCode(input.zipCode, input.country)) {
+    errors.zipCode = input.country.trim().toLowerCase() === 'france' || input.country.trim().toLowerCase() === 'fr'
+      ? 'Le code postal français fait 5 chiffres.'
+      : 'Code postal invalide.';
   }
   if (!input.city.trim()) {
     errors.city = 'La ville est obligatoire.';
