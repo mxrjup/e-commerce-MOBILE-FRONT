@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Choice } from '@/components/shared/forms/choice';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
@@ -79,7 +79,7 @@ export function ProductReviews({ slug }: { slug: string }) {
         <Choice label="Actualiser les avis" onPress={() => setRequest({ page: 0 })} />
       </View>
     </>}
-    {user ? <ReviewForm key={user.sub} onSave={async review => {
+    {user ? <ReviewForm key={`${user.sub}-${slug}`} loadMine={() => api.mine(slug)} onSave={async review => {
       const saved = await api.save(slug, review);
       setRequest({ page: 0 });
       return saved;
@@ -87,13 +87,36 @@ export function ProductReviews({ slug }: { slug: string }) {
   </ProductSection>;
 }
 
-function ReviewForm({ onSave }: { onSave: (review: ReviewInput) => Promise<{ rating: number; comment: string | null }> }) {
+type SavedReview = { rating: number; comment: string | null };
+
+function ReviewForm({ onSave, loadMine }: {
+  onSave: (review: ReviewInput) => Promise<SavedReview>;
+  loadMine: () => Promise<SavedReview | null>;
+}) {
   const theme = useTheme();
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState('');
+  // Un ref : la reponse arrive apres coup, et doit voir si le client a commence a ecrire entre-temps.
+  const touched = useRef(false);
+
+  // Bug 7 : retrouver l'avis deja publie, sans ecraser ce que le client aurait commence a taper.
+  useEffect(() => {
+    let active = true;
+    loadMine()
+      .then(review => {
+        if (!active || !review || touched.current) return;
+        setRating(review.rating);
+        setComment(review.comment ?? '');
+        setSaved(true);
+      })
+      .catch(() => { /* Sans son avis, le formulaire reste vide : il peut toujours en publier un. */ });
+    return () => { active = false; };
+    // Une seule lecture a l'ouverture : le formulaire est recree pour chaque compte et chaque produit (key).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function save() {
     setSaving(true);
@@ -118,12 +141,12 @@ function ReviewForm({ onSave }: { onSave: (review: ReviewInput) => Promise<{ rat
     <View style={styles.row}>{ratings.map(star => <Pressable key={star} accessibilityRole="button"
       accessibilityLabel={`${star} ${star === 1 ? 'étoile' : 'étoiles'} sur 5`}
       accessibilityState={{ selected: star === rating, disabled: saving }} disabled={saving}
-      onPress={() => { setRating(star); setMessage(''); }} style={styles.starButton}>
+      onPress={() => { setRating(star); touched.current = true; setMessage(''); }} style={styles.starButton}>
       <ThemedText themeColor="accent" style={styles.star}>{star <= rating ? '★' : '☆'}</ThemedText>
     </Pressable>)}</View>
     <ThemedText>Commentaire</ThemedText>
     <TextInput accessibilityLabel="Commentaire" value={comment}
-      onChangeText={text => { setComment(text); setMessage(''); }} multiline maxLength={reviewCommentLimit} editable={!saving}
+      onChangeText={text => { setComment(text); touched.current = true; setMessage(''); }} multiline maxLength={reviewCommentLimit} editable={!saving}
       style={[LoginTypography.body, styles.input, { borderColor: theme.borderStrong, color: theme.text }]} />
     <ThemedText themeColor="textSecondary">{comment.length} / {reviewCommentLimit}</ThemedText>
     <Choice label={saving ? 'Enregistrement…' : saved ? 'Mettre à jour mon avis' : 'Enregistrer mon avis'}

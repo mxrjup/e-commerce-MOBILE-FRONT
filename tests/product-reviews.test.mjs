@@ -24,3 +24,18 @@ test('loads public review pages and authenticates submissions on the encoded pro
   assert.equal(saveOptions.headers.get('Authorization'), 'Bearer test-token');
   assert.deepEqual(JSON.parse(saveOptions.body), { rating: 4, comment: 'Très bien' });
 });
+
+test('final test bug 7: reads back the signed-in customer review, with the token, and null when there is none', async t => {
+  const review = { id: 1, rating: 5, comment: 'Parfait', createdAt: '2026-01-01T12:00:00Z', updatedAt: '2026-01-01T12:00:00Z' };
+  let answer = Response.json(review);
+  const fetch = t.mock.method(globalThis, 'fetch', async () => answer);
+  const api = createProductReviewsApi(createApiClient('http://localhost:8080', async () => 'test-token'));
+
+  assert.deepEqual(await api.mine('g502-x'), review);
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.equal(url, 'http://localhost:8080/api/catalog/products/g502-x/reviews/mine');
+  assert.equal(options.headers.get('Authorization'), 'Bearer test-token');
+
+  answer = new Response(null, { status: 204 });
+  assert.equal(await api.mine('g502-x'), null);
+});
