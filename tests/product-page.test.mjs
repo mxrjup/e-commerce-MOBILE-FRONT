@@ -23,8 +23,11 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
   const cache = new Map();
   const opened = [];
   const updates = [];
+  const alerts = [];
   const mocks = {
-    'react-native': { ...native, Linking: { openURL: async url => opened.push(url) }, Pressable: props => {
+    // react-native-web says « web »; deps.os renders the page as on a phone (Alert is recorded).
+    'react-native': { ...native, Platform: { ...native.Platform, OS: deps.os ?? native.Platform.OS }, Alert: { alert: (...args) => alerts.push(args) },
+      Linking: { openURL: async url => opened.push(url) }, Pressable: props => {
       buttons.push(props);
       return React.createElement(native.Pressable, props);
     } },
@@ -76,7 +79,7 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
   function labelled(label) {
     return buttons.find(p => p.accessibilityLabel === label);
   }
-  return { html, actions, navigation, press, control, labelled, opened, updates };
+  return { html, actions, navigation, press, control, labelled, opened, updates, alerts };
 }
 
 test('route passes its slug to the loader and renders loading state', () => {
@@ -248,4 +251,51 @@ test('the order detail shows the real address, tracking and order date, nothing 
   assert.match(waiting, /Adresse non disponible/);
   const delivered = render(mapOrderDetailResponse({ ...base, status: 'DELIVERED', carrier: null, trackingNumber: null }, book));
   assert.doesNotMatch(delivered, /Suivi :|Pas encore expédiée/);
+});
+
+const keyboard = (available = true) => sellable(available, {
+  attributes: [{ name: 'Couleur', values: ['Noir'] }, { name: 'Disposition', values: ['AZERTY'] }],
+  variants: [{ id: 9, sku: 'SKU-9', values: { Disposition: 'AZERTY', Couleur: 'Noir' }, priceInclTax: 100, regularPriceInclTax: null, ecoTaxInclTax: null, available, lowStock: false, images: [] }],
+});
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+test('on a phone, a successful add opens a dialog that can lead to the cart', async () => {
+  for (const os of ['android', 'ios']) {
+    const result = screen(keyboard(), undefined, undefined, { api: { post: async () => ({}) }, os });
+    result.control('Ajouter Clavier test au panier').onPress();
+    await tick();
+    assert.equal(result.alerts.length, 1, os);
+    const [title, message, buttons] = result.alerts[0];
+    assert.equal(title, 'Ajouté au panier');
+    assert.equal(message, 'Clavier test (Noir, AZERTY) a été ajouté à votre panier.');
+    assert.deepEqual(buttons.map(button => button.text), ['Continuer mes achats', 'Voir mon panier']);
+    assert.equal(buttons[0].onPress, undefined, 'Continuer mes achats only closes the dialog');
+    buttons[1].onPress();
+    assert.deepEqual(result.navigation, [['push', '/cart']]);
+    assert.doesNotMatch(result.html, /add-to-cart-feedback/);
+  }
+});
+
+test('on a phone, the dialog names a variant without attributes by its SKU', async () => {
+  const result = screen(sellable(true), undefined, undefined, { api: { post: async () => ({}) }, os: 'android' });
+  result.control('Ajouter Clavier test au panier').onPress();
+  await tick();
+  assert.equal(result.alerts[0][1], 'Clavier test (SKU-9) a été ajouté à votre panier.');
+});
+
+test('on a phone, a refused add opens an « Ajout impossible » dialog with the error', async () => {
+  const api = { post: async () => { throw Object.assign(new Error('409'), { code: 'http_error', status: 409 }); } };
+  const result = screen(keyboard(), undefined, undefined, { api, os: 'android' });
+  result.control('Ajouter Clavier test au panier').onPress();
+  await tick();
+  assert.deepEqual(result.alerts, [['Ajout impossible', 'Stock insuffisant pour ajouter cet article.', [{ text: 'OK' }]]]);
+});
+
+test('on the web, adding to the cart opens no dialog: the message stays under the button', async () => {
+  for (const post of [async () => ({}), async () => { throw Object.assign(new Error('x'), { code: 'network_error' }); }]) {
+    const result = screen(keyboard(), undefined, undefined, { api: { post } });
+    result.control('Ajouter Clavier test au panier').onPress();
+    await tick();
+    assert.deepEqual(result.alerts, []);
+  }
 });

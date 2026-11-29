@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Choice } from '@/components/shared/forms/choice';
 import { ThemedText } from '@/components/shared/ui/themed-text';
@@ -12,20 +12,23 @@ import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { ProductGallery } from './product-gallery';
-import { addToCartError, addToCartLabel, availability, descriptionText, productImages, promotion, variantForValue, type AddToCartStatus } from './product-logic';
+import { addToCartError, addToCartLabel, availability, descriptionText, productImages, promotion, variantForValue, variantLabel, type AddToCartStatus } from './product-logic';
 import { ProductAccessories, ProductReviews, ProductSection } from './product-sections';
 import { useProduct } from './use-product';
 
 // Adds one unit of the selected variant, as a guest or with the account. Lives in
 // the fixed footer, so it is always on screen; keyed by the variant at the call
-// site, so choosing another one resets the message.
-function AddToCart({ title, variant }: { title: string; variant: ProductVariant }) {
+// site, so choosing another one resets the message. On a phone the result is a
+// native dialog; on the web (Alert does nothing there, and the E2E tests run on
+// it) it stays an inline message under the button.
+function AddToCart({ title, label, variant }: { title: string; label: string; variant: ProductVariant }) {
   const api = useApi();
   const { user } = useAuth();
   const theme = useTheme();
   const [status, setStatus] = useState<AddToCartStatus>('idle');
   const [error, setError] = useState('');
   const disabled = !variant.available || status === 'sending';
+  const inline = Platform.OS === 'web';
 
   async function add() {
     setStatus('sending');
@@ -33,14 +36,19 @@ function AddToCart({ title, variant }: { title: string; variant: ProductVariant 
     try {
       await api.post('/api/cart/items', { variantId: variant.id, quantity: 1 }, { auth: Boolean(user) });
       setStatus('added');
+      if (!inline) Alert.alert('Ajouté au panier', `${title} (${label}) a été ajouté à votre panier.`, [
+        { text: 'Continuer mes achats', style: 'cancel' },
+        { text: 'Voir mon panier', onPress: () => router.push('/cart') },
+      ]);
     } catch (cause) {
       setStatus('idle');
-      setError(addToCartError(cause));
+      if (inline) setError(addToCartError(cause));
+      else Alert.alert('Ajout impossible', addToCartError(cause), [{ text: 'OK' }]);
     }
   }
 
   return <View style={styles.addGroup}>
-    {status === 'added' && <ThemedText accessibilityLiveRegion="polite" testID="add-to-cart-feedback">Ajouté au panier.</ThemedText>}
+    {inline && status === 'added' && <ThemedText accessibilityLiveRegion="polite" testID="add-to-cart-feedback">Ajouté au panier.</ThemedText>}
     {!!error && <ThemedText accessibilityRole="alert">{error}</ThemedText>}
     <Pressable accessibilityRole="button" accessibilityLabel={`Ajouter ${title} au panier`} accessibilityState={{ disabled, busy: status === 'sending' }}
       disabled={disabled} onPress={() => void add()}
@@ -114,7 +122,7 @@ export function ProductPage({ slug }: { slug: string }) {
       {data && <ProductContent key={data.id} product={data} variant={variant} onSelect={setSelectedId} />}
     </ScrollView>
     <View testID="product-footer" style={[styles.footer, { borderColor: theme.border }]}>
-      {data && variant && <AddToCart key={variant.id} title={data.title} variant={variant} />}
+      {data && variant && <AddToCart key={variant.id} title={data.title} label={variantLabel(data, variant)} variant={variant} />}
       <Choice label="Voir mon panier" onPress={() => router.push('/cart')} />
     </View>
   </SafeAreaView></ThemedView>;

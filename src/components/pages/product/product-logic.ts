@@ -21,6 +21,11 @@ export function availability(variant?: ProductVariant) {
 
 export type AddToCartStatus = 'idle' | 'sending' | 'added';
 
+/** « Noir, AZERTY »: the values of the variant in the order of the attributes, or its SKU when it has none. */
+export function variantLabel(product: Pick<ProductDetail, 'attributes'>, variant: ProductVariant) {
+  return product.attributes.map(attribute => variant.values[attribute.name]).filter(Boolean).join(', ') || variant.sku;
+}
+
 // The button names its own state: an unavailable variant cannot be added, and
 // a second tap during the request would add the article twice.
 export function addToCartLabel(variant: ProductVariant | undefined, status: AddToCartStatus) {
