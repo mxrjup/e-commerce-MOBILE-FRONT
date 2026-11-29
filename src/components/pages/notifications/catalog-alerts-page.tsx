@@ -39,7 +39,7 @@ export function CatalogAlertsPage() {
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
 
-  const current = user && result?.user === user && result.api === api ? result : undefined;
+  const current = user && result?.user?.sub === user.sub ? result : undefined;
   const allAlerts = current?.alerts ?? [];
   const loadError = current?.error ?? '';
   const loading = !!user && !current;

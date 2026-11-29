@@ -18,7 +18,7 @@ export function OrderHistoryPage() {
   const api = useApi();
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ user: typeof user; api: typeof api; attempt: number; orders: OrderHistoryEntry[]; error: string }>();
-  const current = user && result?.user === user && result.api === api && result.attempt === attempt ? result : undefined;
+  const current = user && result?.user?.sub === user.sub && result.attempt === attempt ? result : undefined;
   const orders = current?.orders ?? [];
   const loading = !!user && !current;
   const error = current?.error ?? '';

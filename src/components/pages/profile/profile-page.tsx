@@ -33,9 +33,10 @@ type AddressEditorState =
   | { mode: 'create' }
   | { mode: 'edit'; address: Address };
 
+// Keyed by the account id, not by the user object: the object is rebuilt each time the access token is
+// refreshed, and a refresh during a save left the screen on « Chargement de votre profil… » (bug 3).
 type LoadedState = {
-  user: ReturnType<typeof useAuth>['user'];
-  api: ReturnType<typeof useApi>;
+  sub: string;
   profile: UserProfile | null;
   addresses: Address[];
   error: string;
@@ -58,7 +59,8 @@ export function ProfilePage() {
   const [addressError, setAddressError] = useState('');
   const [addressSuccess, setAddressSuccess] = useState('');
 
-  const current = user && result?.user === user && result.api === api ? result : undefined;
+  const sub = user?.sub;
+  const current = sub && result?.sub === sub ? result : undefined;
   const profile = current?.profile ?? null;
   const addresses = current?.addresses ?? [];
   const loadError = current?.error ?? '';
@@ -66,7 +68,7 @@ export function ProfilePage() {
   const activeEditor: AddressEditorState = user ? editor : { mode: 'closed' };
 
   useEffect(() => {
-    if (!user) return;
+    if (!sub) return;
     const controller = new AbortController();
 
     Promise.all([
@@ -76,8 +78,7 @@ export function ProfilePage() {
       .then(([loadedProfile, loadedAddresses]) => {
         if (controller.signal.aborted) return;
         setResult({
-          user,
-          api,
+          sub,
           profile: loadedProfile,
           addresses: loadedAddresses,
           error: '',
@@ -86,8 +87,7 @@ export function ProfilePage() {
       .catch((cause) => {
         if (controller.signal.aborted) return;
         setResult({
-          user,
-          api,
+          sub,
           profile: null,
           addresses: [],
           error: getApiErrorMessage(cause),
@@ -97,7 +97,7 @@ export function ProfilePage() {
     return () => {
       controller.abort();
     };
-  }, [api, user, reloadKey]);
+  }, [api, sub, reloadKey]);
 
   function retryLoad() {
     setResult(undefined);
@@ -112,8 +112,7 @@ export function ProfilePage() {
     try {
       const updated = await updateUserProfile(api, payload);
       setResult((prev) => ({
-        user,
-        api,
+        sub: user.sub,
         profile: updated,
         addresses: prev?.addresses ?? [],
         error: '',
@@ -143,8 +142,7 @@ export function ProfilePage() {
       }
       const refreshed = await fetchAddresses(api);
       setResult((prev) => ({
-        user,
-        api,
+        sub: user.sub,
         profile: prev?.profile ?? null,
         addresses: refreshed,
         error: '',
@@ -166,8 +164,7 @@ export function ProfilePage() {
       await setDefaultAddress(api, id);
       const refreshed = await fetchAddresses(api);
       setResult((prev) => ({
-        user,
-        api,
+        sub: user.sub,
         profile: prev?.profile ?? null,
         addresses: refreshed,
         error: '',
@@ -189,8 +186,7 @@ export function ProfilePage() {
       await deleteAddress(api, id);
       const refreshed = await fetchAddresses(api);
       setResult((prev) => ({
-        user,
-        api,
+        sub: user.sub,
         profile: prev?.profile ?? null,
         addresses: refreshed,
         error: '',
