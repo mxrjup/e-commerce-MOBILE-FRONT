@@ -143,6 +143,23 @@ test('product page adds the selected variant to the cart, as a guest or with the
   }
 });
 
+test('the add-to-cart button sits in the fixed footer, next to the cart link', () => {
+  const result = screen(sellable(true), undefined, undefined, { api: { post: async () => ({}) } });
+  // Dans la barre fixe du bas, toujours visible, et plus sous le choix des variantes.
+  const footer = result.html.slice(result.html.indexOf('data-testid="product-footer"'));
+  assert.ok(result.html.includes('data-testid="product-footer"'), 'Missing footer');
+  assert.match(footer, /Ajouter au panier/);
+  assert.match(footer, /Voir mon panier/);
+  assert.ok(footer.indexOf('Ajouter au panier') < footer.indexOf('Voir mon panier'), 'The add button comes first');
+  assert.equal(result.html.split('Ajouter au panier').length - 1, 1, 'A single add-to-cart button');
+});
+
+test('no add-to-cart button while the product is loading', () => {
+  const result = screen({ loading: true });
+  assert.doesNotMatch(result.html, /Ajouter au panier/);
+  assert.match(result.html, /Voir mon panier/);
+});
+
 test('an unavailable variant cannot be added to the cart', () => {
   const calls = [];
   const result = screen(sellable(false), undefined, undefined, { api: { post: async (...args) => calls.push(args) } });
