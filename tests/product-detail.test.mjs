@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { createApiClient, ApiError } from '../src/services/api-client.ts';
 import { createCatalogApi } from '../src/services/catalog-api.ts';
 import { parseProductDetail } from '../src/services/product-detail.ts';
-import { availability, promotion, variantForValue, productImages, descriptionText, productSlug, clampZoom, unavailableAccessories, addToCartLabel, addToCartError } from '../src/components/pages/product/product-logic.ts';
+import { availability, promotion, variantForValue, productImages, descriptionText, productSlug, clampZoom, addToCartLabel, addToCartError } from '../src/components/pages/product/product-logic.ts';
 
 // Synthetic fixtures are confined to tests; no application fallback data.
 const variant = { id: 1, sku: 'TEST-B128', values: { Couleur: 'Noir', Capacité: '128 Go' }, priceInclTax: 100, regularPriceInclTax: 120, ecoTaxInclTax: 1, available: true, lowStock: false, images: ['https://example.test/black.jpg'] };
@@ -17,7 +17,8 @@ test('product loads by encoded slug through the public API without reading a tok
     return Response.json(product);
   });
   const api = createCatalogApi(createApiClient('https://api.example.test', async () => { throw Error('No token'); }));
-  assert.deepEqual(await api.product('produit/test?'), product);
+  // An older server sends no accessories: the product has none.
+  assert.deepEqual(await api.product('produit/test?'), { ...product, accessories: [] });
 });
 
 test('invalid slugs fail before requesting the backend', async () => {
@@ -45,7 +46,7 @@ test('network failure can be retried; requests forward cancellation', async t =>
   const api = createCatalogApi(createApiClient('https://api.example.test', async () => null));
   await assert.rejects(api.product('test', controller.signal), { code: 'network_error' });
   failed = false;
-  assert.deepEqual(await api.product('test', controller.signal), product);
+  assert.deepEqual(await api.product('test', controller.signal), { ...product, accessories: [] });
   controller.abort();
   await assert.rejects(api.product('test', controller.signal), { name: 'AbortError' });
 });
@@ -97,9 +98,17 @@ test('HTML is converted to inert readable text with paragraphs and entities', ()
   assert.equal(descriptionText(null), '');
 });
 
-test('accessories explicitly report unavailability without fake counts', () => {
-  assert.match(unavailableAccessories, /pas encore disponibles/);
-  assert.doesNotMatch(unavailableAccessories, /\d/);
+const accessory = { id: 40, slug: 'housse', title: 'Housse', brand: { name: 'Test', slug: 'test' }, category: { name: 'Housses', slug: 'housses' },
+  priceInclTax: 19.9, regularPriceInclTax: null, imageUrl: null, available: true, variantCount: 1 };
+
+test('the product accessories are the catalog cards of the API, and none when it sends none', () => {
+  assert.deepEqual(parseProductDetail(product).accessories, []);
+  assert.deepEqual(parseProductDetail({ ...product, accessories: [] }).accessories, []);
+  assert.deepEqual(parseProductDetail({ ...product, accessories: null }).accessories, []);
+  assert.deepEqual(parseProductDetail({ ...product, accessories: [accessory] }).accessories, [accessory]);
+  // A broken card is left out, the product page still opens.
+  const broken = [{ ...accessory, id: 41, slug: '' }, { ...accessory, id: 42, priceInclTax: '10' }, null];
+  assert.deepEqual(parseProductDetail({ ...product, accessories: [...broken, accessory] }).accessories, [accessory]);
 });
 
 test('navigation preserves the existing dynamic route and rejects ambiguous parameters', () => {

@@ -1,3 +1,5 @@
+import { isProductCard, type ProductCard } from './product-list.ts';
+
 export type ProductVariant = {
   id: number; sku: string; values: Record<string, string>;
   priceInclTax: number; regularPriceInclTax: number | null; ecoTaxInclTax: number | null;
@@ -11,6 +13,8 @@ export type ProductDetail = {
   specifications: { key: string; value: string }[];
   attributes: { name: string; values: string[] }[];
   variants: ProductVariant[];
+  /** Published accessories, sorted by title (8 at most). [] when none, or from a server that does not send them. */
+  accessories: ProductCard[];
 };
 
 function object(value: unknown): Record<string, unknown> {
@@ -40,7 +44,9 @@ export function parseProductDetail(value: unknown): ProductDetail {
         && typeof variant.available === 'boolean' && typeof variant.lowStock === 'boolean' && list(variant.images, text);
     });
   if (!valid) throw new Error('Fiche produit invalide.');
-  const product = item as ProductDetail;
+  // A broken accessory is left out rather than hiding the whole product page.
+  const accessories = Array.isArray(item.accessories) ? item.accessories.filter(isProductCard) : [];
+  const product = { ...item, accessories } as ProductDetail;
   if (new Set(product.variants.map(v => v.id)).size !== product.variants.length
     || new Set(product.attributes.map(a => a.name)).size !== product.attributes.length
     || product.variants.some(v => product.attributes.some(a => !a.values.includes(v.values[a.name])))) {

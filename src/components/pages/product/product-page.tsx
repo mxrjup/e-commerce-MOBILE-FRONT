@@ -102,7 +102,7 @@ function ProductContent({ product, variant, onSelect }: {
       </View>) : <ThemedText>Aucune caractéristique renseignée.</ThemedText>}
     </ProductSection>
     <ProductReviews key={product.slug} slug={product.slug} />
-    <ProductAccessories />
+    <ProductAccessories accessories={product.accessories ?? []} />
   </>;
 }
 

@@ -111,7 +111,9 @@ test('successful product renders backend content and starts loading public revie
     variants: [{ id: 9, sku: 'SKU-9', values: { Couleur: 'Noir' }, priceInclTax: 100, regularPriceInclTax: 120, ecoTaxInclTax: null, available: true, lowStock: true, images: [] }],
     attributes: [{ name: 'Couleur', values: ['Noir'] }], specifications: [{ key: 'Poids', value: '100 g' }],
   } });
-  for (const text of ['Produit de test', 'Marque', 'Catégorie', 'Description sûre', '100,00', '120,00', 'Stock faible', 'SKU-9', 'Poids', '100 g', 'Aucune image disponible', 'Chargement des avis', 'Connectez-vous pour donner votre avis', 'Les accessoires associés ne sont pas encore disponibles']) assert.ok(result.html.includes(text), text);
+  for (const text of ['Produit de test', 'Marque', 'Catégorie', 'Description sûre', '100,00', '120,00', 'Stock faible', 'SKU-9', 'Poids', '100 g', 'Aucune image disponible', 'Chargement des avis', 'Connectez-vous pour donner votre avis']) assert.ok(result.html.includes(text), text);
+  // No accessory sent (older server): no section, no placeholder text.
+  assert.doesNotMatch(result.html, /Accessoires associés|pas encore disponibles/);
   assert.doesNotMatch(result.html, /alert\(1\)|<script/);
 });
 
@@ -298,4 +300,23 @@ test('on the web, adding to the cart opens no dialog: the message stays under th
     await tick();
     assert.deepEqual(result.alerts, []);
   }
+});
+const accessoryCard = (fields) => ({ id: 40, slug: 'housse-test', title: 'Housse test', brand: { name: 'Marque', slug: 'marque' }, category: { name: 'Housses', slug: 'housses' },
+  priceInclTax: 19.9, regularPriceInclTax: null, imageUrl: null, available: true, variantCount: 1, ...fields });
+
+test('a product without accessories shows no accessories section', () => {
+  const result = screen(sellable(true, { accessories: [] }));
+  assert.doesNotMatch(result.html, /Accessoires associés|pas encore disponibles/);
+});
+
+test('the accessories of a product are compact catalog cards that open their product', () => {
+  const accessories = [accessoryCard({}), accessoryCard({ id: 41, slug: 'cable-test', title: 'Câble test', priceInclTax: 9.5, available: false, variantCount: 3 })];
+  const result = screen(sellable(true, { accessories }));
+  const section = result.html.slice(result.html.indexOf('Accessoires associés'));
+  assert.ok(result.html.includes('Accessoires associés'), 'Missing accessories section');
+  for (const text of ['Housse test', '19,90', 'Câble test', 'À partir de', '9,50', 'Indisponible', 'Image indisponible']) assert.ok(section.includes(text), text);
+  assert.equal(section.split('>Indisponible<').length - 1, 1, 'Only the unavailable accessory says so');
+  assert.doesNotMatch(section, /Voir le produit →|Housses/);
+  result.labelled('Voir Câble test').onPress();
+  assert.deepEqual(result.navigation, [['push', { pathname: '/product/[id]', params: { id: 'cable-test' } }]]);
 });
