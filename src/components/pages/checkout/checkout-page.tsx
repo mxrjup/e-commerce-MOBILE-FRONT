@@ -22,9 +22,14 @@ import {
   type AddressPayload,
 } from '@/services/user-profile-api';
 import { prepareCheckoutAddressPayload, selectCheckoutAddress } from '@/services/checkout-address';
+import {
+  calculateShippingCost,
+  type DeliveryMode,
+  fetchShippingSettings,
+  missingForMinimum,
+  type ShippingSettings,
+} from '@/services/store-settings';
 import { CHECKOUT_RETURN_PREFIX, checkoutFailureMessage, checkoutReturnRoute, isSafeStripeCheckoutUrl } from '@/services/checkout-payment';
-
-type DeliveryMode = 'STANDARD' | 'EXPRESS' | 'CLICK_AND_COLLECT' | 'RELAY_POINT';
 
 const deliveryOptions: { value: DeliveryMode; label: string; description: string }[] = [
   { value: 'STANDARD', label: 'Livraison standard', description: '2 à 4 jours ouvrés' },
@@ -32,21 +37,6 @@ const deliveryOptions: { value: DeliveryMode; label: string; description: string
   { value: 'CLICK_AND_COLLECT', label: 'Retrait magasin', description: 'Disponible le lendemain' },
   { value: 'RELAY_POINT', label: 'Relais', description: 'Point de retrait' },
 ];
-
-function calculateShippingCost(mode: DeliveryMode, subtotalInclTax: number): number {
-  switch (mode) {
-    case 'CLICK_AND_COLLECT':
-      return 0;
-    case 'RELAY_POINT':
-      return 3.5;
-    case 'STANDARD':
-      return subtotalInclTax >= 50 ? 0 : 4.9;
-    case 'EXPRESS':
-      return 9.9;
-    default:
-      return 0;
-  }
-}
 
 export function CheckoutPage() {
   const theme = useTheme();
@@ -62,6 +52,7 @@ export function CheckoutPage() {
   const [addressSubmitting, setAddressSubmitting] = useState(false);
   const [addressError, setAddressError] = useState('');
   const [error, setError] = useState('');
+  const [settings, setSettings] = useState<ShippingSettings | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -70,9 +61,12 @@ export function CheckoutPage() {
     Promise.all([
       api.get<ApiCart>('/api/cart'),
       fetchAddresses(api),
+      fetchShippingSettings(api),
     ])
-      .then(([cartData, nextAddresses]) => {
+      .then(([cartData, nextAddresses, nextSettings]) => {
         if (!active) return;
+
+        setSettings(nextSettings);
 
         setItems(cartLines(cartData?.items));
         setAddresses(nextAddresses);
@@ -105,11 +99,13 @@ export function CheckoutPage() {
   );
 
   const shippingCost = useMemo(
-    () => calculateShippingCost(selectedDelivery, subtotal),
-    [selectedDelivery, subtotal],
+    () => (settings ? calculateShippingCost(selectedDelivery, subtotal, settings) : 0),
+    [selectedDelivery, subtotal, settings],
   );
 
   const total = subtotal + shippingCost;
+  const missing = settings ? missingForMinimum(subtotal, settings) : 0;
+  const blocked = submitting || addressEditorOpen || items.length === 0 || selectedAddressId === null || !settings || missing > 0;
 
   async function confirmOrder() {
     if (!user) return;
@@ -121,6 +117,7 @@ export function CheckoutPage() {
       setError('Votre panier est vide. Ajoutez un article avant de valider.');
       return;
     }
+    if (!settings || missing > 0) return;
 
     setSubmitting(true);
     setError('');
@@ -253,7 +250,7 @@ export function CheckoutPage() {
                   <ThemedText style={LoginTypography.body}>{option.label}</ThemedText>
                   <ThemedText themeColor="textSecondary" style={LoginTypography.body}>{option.description}</ThemedText>
                 </View>
-                <ThemedText style={LoginTypography.body}>{formatPrice(calculateShippingCost(option.value, subtotal))}</ThemedText>
+                <ThemedText style={LoginTypography.body}>{settings ? formatPrice(calculateShippingCost(option.value, subtotal, settings)) : '…'}</ThemedText>
               </Pressable>
             ))}
           </View>
@@ -288,6 +285,11 @@ export function CheckoutPage() {
                     <ThemedText style={LoginTypography.lead}>{formatPrice(total)}</ThemedText>
                   </View>
                 </View>
+                {settings && missing > 0 ? (
+                  <ThemedText accessibilityRole="alert" style={LoginTypography.body}>
+                    {`Le minimum de commande est de ${formatPrice(settings.minimumOrderAmount)} (hors livraison) : il manque ${formatPrice(missing)}.`}
+                  </ThemedText>
+                ) : null}
               </>
             )}
           </View>
@@ -295,11 +297,11 @@ export function CheckoutPage() {
           <View style={styles.footerActions}>
             <Pressable
               accessibilityRole="button"
-              disabled={submitting || addressEditorOpen || items.length === 0 || selectedAddressId === null}
+              disabled={blocked}
               onPress={() => void confirmOrder()}
-              style={({ pressed }) => [styles.primaryButton, { backgroundColor: submitting || addressEditorOpen || items.length === 0 || selectedAddressId === null ? theme.border : theme.accent, opacity: pressed ? 0.9 : 1 }]}
+              style={({ pressed }) => [styles.primaryButton, { backgroundColor: blocked ? theme.border : theme.accent, opacity: pressed ? 0.9 : 1 }]}
             >
-              <ThemedText themeColor={submitting || addressEditorOpen || items.length === 0 || selectedAddressId === null ? 'text' : 'onAccent'} style={LoginTypography.button}>
+              <ThemedText themeColor={blocked ? 'text' : 'onAccent'} style={LoginTypography.button}>
                 {submitting ? 'Validation…' : 'Confirmer la commande'}
               </ThemedText>
             </Pressable>
