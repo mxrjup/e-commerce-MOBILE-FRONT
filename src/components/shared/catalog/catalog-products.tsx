@@ -83,7 +83,8 @@ const styles = StyleSheet.create({
   section: { gap: Spacing.three },
   card: { borderWidth: 1, borderRadius: Radius.panel, padding: Spacing.three, gap: Spacing.two },
   image: { width: '100%', height: 160, borderRadius: Radius.control },
-  compactCard: { width: 168, padding: Spacing.two, gap: Spacing.one },
+  // Deux par ligne, quelle que soit la largeur du telephone (168 px fixes n'en laissaient qu'une sur 375 px).
+  compactCard: { width: '47%', padding: Spacing.two, gap: Spacing.one },
   compactImage: { height: 96 },
   emptyImage: { alignItems: 'center', justifyContent: 'center' },
   oldPrice: { textDecorationLine: 'line-through' },
