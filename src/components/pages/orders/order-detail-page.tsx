@@ -119,9 +119,9 @@ export function OrderDetailPage() {
       </View>
 
       <View style={styles.footerActions}>
-        <Pressable accessibilityRole="button" onPress={() => void Linking.openURL(order.invoiceUrl)} style={({ pressed }) => [styles.primaryButton, { backgroundColor: theme.accent, opacity: pressed ? 0.9 : 1 }]}>
+        {!!order.invoiceUrl && <Pressable accessibilityRole="button" accessibilityLabel={`Voir la facture de la commande ${order.orderNumber}`} onPress={() => void Linking.openURL(order.invoiceUrl!)} style={({ pressed }) => [styles.primaryButton, { backgroundColor: theme.accent, opacity: pressed ? 0.9 : 1 }]}>
           <ThemedText themeColor="onAccent" style={LoginTypography.button}>Voir la facture</ThemedText>
-        </Pressable>
+        </Pressable>}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Contacter le SAV pour la commande ${order.orderNumber}`}

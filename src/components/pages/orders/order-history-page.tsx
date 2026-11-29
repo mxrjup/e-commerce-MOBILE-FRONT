@@ -93,13 +93,15 @@ export function OrderHistoryPage() {
             <ThemedText style={LoginTypography.lead}>{order.totalInclTax.toFixed(2).replace('.', ',')} €</ThemedText>
           </View>
 
-          <Pressable
+          {/* Pas de facture (commande non payee, ou payee avant les factures) : pas de bouton. */}
+          {!!order.invoiceUrl && <Pressable
             accessibilityRole="button"
-            onPress={() => void Linking.openURL(order.invoiceUrl)}
+            accessibilityLabel={`Voir la facture de la commande ${order.orderNumber}`}
+            onPress={() => void Linking.openURL(order.invoiceUrl!)}
             style={({ pressed }) => [styles.secondaryAction, { borderColor: theme.border, opacity: pressed ? 0.75 : 1 }]}
           >
             <ThemedText style={LoginTypography.button}>Voir la facture</ThemedText>
-          </Pressable>
+          </Pressable>}
         </Pressable>
       ))}
     </ScrollView>

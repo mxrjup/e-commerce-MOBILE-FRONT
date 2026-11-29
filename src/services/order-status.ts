@@ -15,6 +15,8 @@ export type ApiOrderHistoryItem = {
   totalInclTax: number | string | null;
   itemCount: number;
   createdAt: string | null;
+  /** The hosted Stripe invoice, null while the order has none. */
+  invoiceUrl?: string | null;
 };
 
 export type ApiOrderDetailItem = {
@@ -54,7 +56,8 @@ export type OrderHistoryEntry = {
   totalInclTax: number;
   itemCount: number;
   createdAt: string;
-  invoiceUrl: string;
+  /** A real invoice link (https), or null: no « Voir la facture » button then. */
+  invoiceUrl: string | null;
   trackingNumber: string;
   shippingAddress: string;
   items: OrderItem[];
@@ -70,6 +73,15 @@ const STATUS_LABELS: Record<OrderStatusKey, string> = {
 };
 
 const TRACKING_SEQUENCE: OrderStatusKey[] = ['NEW', 'IN_PREPARATION', 'SHIPPED', 'DELIVERED'];
+
+/**
+ * The invoice link to offer, or null. Only a real https link from the API: a
+ * missing invoice shows no button rather than a dead or made-up link.
+ */
+export function invoiceLink(url?: string | null): string | null {
+  const value = url?.trim();
+  return value && /^https:\/\/[^\s]+$/i.test(value) ? value : null;
+}
 
 export function normalizeOrderStatus(status?: string | null): OrderStatusKey | null {
   if (!status) return null;
@@ -109,7 +121,7 @@ export function mapOrderHistoryResponse(value: ApiOrderHistoryItem[]): OrderHist
       totalInclTax: Number(order.totalInclTax ?? 0),
       itemCount: Number(order.itemCount ?? 0),
       createdAt: order.createdAt ?? new Date().toISOString(),
-      invoiceUrl: `https://example.com/invoices/${order.orderNumber.toLowerCase()}.pdf`,
+      invoiceUrl: invoiceLink(order.invoiceUrl),
       trackingNumber: `Suivi ${order.orderNumber}`,
       shippingAddress: 'Adresse de livraison mise à jour',
       items: [
@@ -129,7 +141,7 @@ export function mapOrderDetailResponse(value: ApiOrderDetail): OrderHistoryEntry
     totalInclTax: Number(value.totalInclTax ?? 0),
     itemCount: Array.isArray(value.items) ? value.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) : 0,
     createdAt: value.createdAt ?? new Date().toISOString(),
-    invoiceUrl: value.invoiceUrl ?? `https://example.com/invoices/${value.orderNumber.toLowerCase()}.pdf`,
+    invoiceUrl: invoiceLink(value.invoiceUrl),
     trackingNumber: `Suivi ${value.orderNumber}`,
     shippingAddress: 'Adresse de livraison mise à jour',
     items: (value.items ?? []).map((item) => ({
@@ -150,7 +162,7 @@ export function getOrderHistoryData(): OrderHistoryEntry[] {
       totalInclTax: 1299,
       itemCount: 2,
       createdAt: '2026-11-05T09:30:00Z',
-      invoiceUrl: 'https://example.com/invoices/log-1048.pdf',
+      invoiceUrl: null,
       trackingNumber: 'LPD 4829 7314',
       shippingAddress: '12 rue des Foulons, 75011 Paris',
       items: [
@@ -166,7 +178,7 @@ export function getOrderHistoryData(): OrderHistoryEntry[] {
       totalInclTax: 899,
       itemCount: 1,
       createdAt: '2026-10-20T15:15:00Z',
-      invoiceUrl: 'https://example.com/invoices/log-1027.pdf',
+      invoiceUrl: null,
       trackingNumber: 'LPD 2514 1980',
       shippingAddress: '8 boulevard Saint-Germain, 75005 Paris',
       items: [
@@ -181,7 +193,7 @@ export function getOrderHistoryData(): OrderHistoryEntry[] {
       totalInclTax: 459,
       itemCount: 2,
       createdAt: '2026-10-08T11:00:00Z',
-      invoiceUrl: 'https://example.com/invoices/log-989.pdf',
+      invoiceUrl: null,
       trackingNumber: 'Magasin central',
       shippingAddress: 'Paris 13 - Retrait sur place',
       items: [

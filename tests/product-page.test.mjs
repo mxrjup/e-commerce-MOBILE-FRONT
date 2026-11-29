@@ -8,6 +8,7 @@ import { runInThisContext } from 'node:vm';
 import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { mapOrderHistoryResponse } from '../src/services/order-status.ts';
 
 const require = createRequire(import.meta.url);
 const native = require('react-native-web');
@@ -20,12 +21,15 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
   const navigation = [];
   const buttons = [];
   const cache = new Map();
+  const opened = [];
   const mocks = {
-    'react-native': { ...native, Pressable: props => {
+    'react-native': { ...native, Linking: { openURL: async url => opened.push(url) }, Pressable: props => {
       buttons.push(props);
       return React.createElement(native.Pressable, props);
     } },
     'react-native-safe-area-context': { SafeAreaView: native.View },
+    // A page that loads its data in an effect: its first state can be given (the server render runs no effect).
+    ...(deps.initialState ? { react: { ...React, useState: init => init === undefined ? [deps.initialState, () => {}] : React.useState(init) } } : {}),
     'expo-image': { Image: native.Image },
     'expo-router': { useLocalSearchParams: () => params, router: {
       replace: path => navigation.push(['replace', path]), push: path => navigation.push(['push', path]),
@@ -66,7 +70,11 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
   function control(label) {
     return buttons.find(p => p.accessibilityLabel === label || renderToStaticMarkup(p.children).includes(label));
   }
-  return { html, actions, navigation, press, control };
+  // By its exact label: a card that contains the button would also match by its markup.
+  function labelled(label) {
+    return buttons.find(p => p.accessibilityLabel === label);
+  }
+  return { html, actions, navigation, press, control, labelled, opened };
 }
 
 test('route passes its slug to the loader and renders loading state', () => {
@@ -176,4 +184,24 @@ test('orders page invites a guest to log in, like the other account pages', () =
   assert.match(result.html, /Connectez-vous pour consulter vos commandes/);
   result.press('Se connecter');
   assert.deepEqual(result.navigation.at(-1), ['navigate', '/login']);
+});
+
+test('the order history offers the invoice only when the order has one', () => {
+  const user = { id: 'abc' };
+  const api = { get: async () => [] };
+  const orders = mapOrderHistoryResponse([
+    { id: 3, orderNumber: 'CMD-2026-000003', status: 'IN_PREPARATION', deliveryMode: 'STANDARD', totalInclTax: 200.11, itemCount: 1, createdAt: '2026-11-29T00:35:00Z', invoiceUrl: 'https://invoice.stripe.com/i/acct_test/live_abc' },
+    { id: 1, orderNumber: 'CMD-2026-000001', status: 'NEW', deliveryMode: 'STANDARD', totalInclTax: 200.11, itemCount: 1, createdAt: '2026-11-28T22:06:00Z', invoiceUrl: null },
+  ]);
+  const result = screen({}, {}, { file: 'src/components/pages/orders/order-history-page.tsx', name: 'OrderHistoryPage', props: {} },
+    { api, user, initialState: { user, api, orders, error: '' } });
+  assert.match(result.html, /CMD-2026-000001/);
+  assert.match(result.html, /En attente de paiement/);
+  assert.equal(result.html.split('Voir la facture</').length - 1, 1, 'Only the paid order has an invoice button');
+  const invoice = result.labelled('Voir la facture de la commande CMD-2026-000003');
+  assert.ok(invoice, 'Missing invoice button of the paid order');
+  assert.equal(result.labelled('Voir la facture de la commande CMD-2026-000001'), undefined);
+  invoice.onPress();
+  assert.deepEqual(result.opened, ['https://invoice.stripe.com/i/acct_test/live_abc']);
+  assert.doesNotMatch(result.html, /example\.com/);
 });
