@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { type ApiCart, type CartLine, type SuggestedAccessory, calculateCartTotals, cartLines, formatPrice, getLineTotalInclTax, suggestedAccessories } from '@/components/pages/cart/cart-logic';
+import { ProductImage } from '@/components/shared/catalog/catalog-products';
 import { Choice } from '@/components/shared/forms/choice';
 import { SideMenu } from '@/components/shared/navigation/side-menu';
 import { ThemedText } from '@/components/shared/ui/themed-text';
@@ -127,6 +128,7 @@ export function CartPage() {
             <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
               {items.map((item) => (
                 <View key={item.id} style={styles.lineRow}>
+                  <ProductImage uri={item.imageUrl} style={styles.lineThumb} compact />
                   <View style={styles.lineInfo}>
                     <ThemedText style={LoginTypography.body}>{item.name}</ThemedText>
                     {!item.available && <ThemedText style={LoginTypography.body} themeColor="danger">Indisponible</ThemedText>}
@@ -168,9 +170,7 @@ export function CartPage() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recommendationList}>
               {suggestions.map((item) => (
                 <View key={item.variantId} style={[styles.recommendationCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-                  <View style={[styles.thumb, { backgroundColor: theme.backgroundSelected }]}>
-                    <ThemedText style={LoginTypography.label} themeColor="textMuted">{item.name.charAt(0)}</ThemedText>
-                  </View>
+                  <ProductImage uri={item.imageUrl} style={styles.thumb} compact />
                   <ThemedText style={LoginTypography.body}>{item.name}</ThemedText>
                   {!item.available && <ThemedText style={LoginTypography.body} themeColor="danger">Indisponible</ThemedText>}
                   <View style={styles.recommendationFooter}>
@@ -210,6 +210,7 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: Radius.card, padding: 16, gap: 16 },
   notice: { borderWidth: 1, borderRadius: Radius.control, padding: 12 },
   lineRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  lineThumb: { width: 64, height: 64, borderRadius: Radius.control },
   lineInfo: { flex: 1, gap: 4 },
   lineActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepButton: { minWidth: 36, minHeight: 36, borderWidth: 1, borderRadius: Radius.control, justifyContent: 'center', alignItems: 'center' },
@@ -219,7 +220,7 @@ const styles = StyleSheet.create({
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTopWidth: 1 },
   recommendationList: { gap: 12, paddingVertical: 8 },
   recommendationCard: { width: 180, borderWidth: 1, borderRadius: Radius.card, padding: 12, gap: 8, marginRight: 12 },
-  thumb: { height: 90, borderRadius: Radius.control, alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: '100%', height: 90, borderRadius: Radius.control },
   recommendationFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   addButton: { borderRadius: Radius.control, minHeight: 36, paddingHorizontal: 10, justifyContent: 'center', alignItems: 'center' },
   footerActions: { paddingTop: 8 },

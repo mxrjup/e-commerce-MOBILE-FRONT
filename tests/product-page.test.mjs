@@ -24,6 +24,7 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
   const opened = [];
   const updates = [];
   const alerts = [];
+  const images = [];
   const mocks = {
     // react-native-web says « web »; deps.os renders the page as on a phone (Alert is recorded).
     'react-native': { ...native, Platform: { ...native.Platform, OS: deps.os ?? native.Platform.OS }, Alert: { alert: (...args) => alerts.push(args) },
@@ -40,7 +41,7 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
       const current = index++;
       return current < deps.states.length ? [deps.states[current], update => updates.push([current, update])] : React.useState(init);
     }; })() } } : {}),
-    'expo-image': { Image: native.Image },
+    'expo-image': { Image: props => { images.push(props); return React.createElement(native.Image, props); } },
     'expo-router': { useLocalSearchParams: () => params, router: {
       replace: path => navigation.push(['replace', path]), push: path => navigation.push(['push', path]),
       navigate: path => navigation.push(['navigate', path]),
@@ -84,7 +85,7 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
   function labelled(label) {
     return buttons.find(p => p.accessibilityLabel === label);
   }
-  return { html, actions, navigation, press, control, labelled, opened, updates, alerts };
+  return { html, actions, navigation, press, control, labelled, opened, updates, alerts, images };
 }
 
 test('route passes its slug to the loader and renders loading state', () => {
@@ -399,4 +400,21 @@ test('the suggestions follow the cart: each change shows the answer of the serve
   await tick();
   assert.deepEqual(suggestionsShown(), [['Sacoche'], ['Filtre'], []]);
   assert.equal(calls.some(([method, path]) => method === 'get' || String(path).includes('/api/catalog')), false, 'No catalog call, no extra read');
+});
+
+test('cart lines and suggestions show the product photo, or the catalog placeholder without one', async () => {
+  const { cartLines, suggestedAccessories } = await import('../src/components/pages/cart/cart-logic.ts');
+  const photo = (name) => `https://cdn.example.test/${name}.jpg`;
+  const lines = cartLines([{ ...bagLine, imageUrl: photo('sac') }, { ...bagLine, id: 2, variantId: 205, productName: 'Souris test', imageUrl: null },
+    { ...bagLine, id: 3, variantId: 206, productName: 'Clé test', imageUrl: 'javascript:alert(1)' }]);
+  const suggestions = suggestedAccessories(cartResponse([], [apiSuggestion({ imageUrl: photo('housse') }), apiSuggestion({ variantId: 302, productName: 'Câble test', imageUrl: null })]));
+  const result = screen({}, {}, CART_PAGE, { api: { get: async () => ({}) }, states: [lines, suggestions, false, '', false] });
+  // Shown whole, like the catalog cards.
+  assert.deepEqual(result.images.map(image => [image.source.uri, image.contentFit]), [[photo('sac'), 'contain'], [photo('housse'), 'contain']]);
+  assert.doesNotMatch(result.html, /javascript:/, 'Only an http(s) photo is loaded');
+  // Souris, Clé (lines) and Câble (suggestion) fall back to the catalog placeholder.
+  assert.equal(result.html.split('Image indisponible').length - 1, 3);
+  // The same placeholder as the catalog card.
+  const card = screen({}, {}, { file: 'src/components/shared/catalog/catalog-products.tsx', name: 'ProductLink', props: { product: accessoryCard({}) } });
+  assert.match(card.html, /Image indisponible/);
 });
