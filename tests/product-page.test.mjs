@@ -509,3 +509,21 @@ test('« Modifier le prix » takes a TTC price and sends it HT, or HT as before 
     assert.deepEqual(updates, [[7, { targetPriceExclTax: sent }]]);
   }
 });
+
+const NOTIFICATION_CARD = { file: 'src/components/pages/notifications/notification-item-card.tsx', name: 'NotificationItemCard' };
+
+test('a notification about a product opens its page; the others are unchanged', async () => {
+  const { mapNotificationResponse } = await import('../src/services/notifications-api.ts');
+  const base = { id: 4, type: 'VARIANT_ALERT', title: 'Baisse de prix', message: 'Sony WH-1000XM5 - Argent est passé de 380,11 € à 378,91 € TTC.',
+    read: true, readAt: null, createdAt: '2026-11-30T10:00:00Z', variantAlert: null };
+  const linked = mapNotificationResponse({ ...base, productSlug: 'sony-wh-1000xm5' });
+  const card = screen({}, {}, { ...NOTIFICATION_CARD, props: { notification: linked, busy: false, onMarkRead: async () => {} } });
+  assert.match(card.html, /378,91 € TTC/);
+  card.labelled('Voir le produit : Baisse de prix').onPress();
+  assert.deepEqual(card.navigation, [['push', { pathname: '/product/[id]', params: { id: 'sony-wh-1000xm5' } }]]);
+  for (const notification of [mapNotificationResponse(base), mapNotificationResponse({ ...base, type: 'ORDER_UPDATE', productSlug: null })]) {
+    assert.equal(notification.productSlug, null);
+    const plain = screen({}, {}, { ...NOTIFICATION_CARD, props: { notification, busy: false, onMarkRead: async () => {} } });
+    assert.doesNotMatch(plain.html, /Voir le produit/);
+  }
+});

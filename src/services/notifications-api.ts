@@ -24,6 +24,8 @@ export type UserNotification = {
   readAt: string | null;
   createdAt: string;
   variantAlert: VariantAlertSummary | null;
+  /** The product the notification is about, to open its page; null otherwise or from an older server. */
+  productSlug: string | null;
 };
 
 export type CatalogAlert = {
@@ -193,6 +195,7 @@ export function mapNotificationResponse(raw: unknown): UserNotification {
     readAt: readNullableString(source.readAt),
     createdAt: readString(source.createdAt),
     variantAlert: mapVariantAlertSummary(source.variantAlert),
+    productSlug: readNullableString(source.productSlug),
   };
 }
 
