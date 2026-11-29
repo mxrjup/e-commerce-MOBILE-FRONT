@@ -460,3 +460,52 @@ test('a guest is invited to log in to be notified, and nothing is sent', async (
   assert.deepEqual(result.navigation, [['push', '/login']]);
   assert.deepEqual(calls, []);
 });
+
+const ALERT_CARD = { file: 'src/components/pages/notifications/catalog-alert-card.tsx', name: 'CatalogAlertCard' };
+const alertOf = (fields) => ({ id: 7, productId: 12, variantId: 6, alertType: 'PRICE_DROP', targetPriceExclTax: 316.76, active: true, triggeredAt: null,
+  createdAt: '2026-11-30T10:00:00Z', productName: 'Sony WH-1000XM5 - Argent', productSlug: 'sony-wh-1000xm5', vatRate: 20, ...fields });
+
+test('an alert card names the product, opens its page and shows its target TTC', async () => {
+  const updates = [];
+  const card = screen({}, {}, { ...ALERT_CARD, props: { alert: alertOf({}), busy: false, onUpdate: async (...args) => { updates.push(args); return true; }, onDelete: async () => {} } });
+  assert.match(card.html, /Sony WH-1000XM5 - Argent/);
+  assert.match(card.html, /Seuil cible : 380,11 € TTC/);
+  assert.doesNotMatch(card.html, /Variante #6|€ HT/);
+  card.labelled('Voir le produit Sony WH-1000XM5 - Argent').onPress();
+  assert.deepEqual(card.navigation, [['push', { pathname: '/product/[id]', params: { id: 'sony-wh-1000xm5' } }]]);
+});
+
+test('an older alert card keeps « Variante #id », HT prices and no link', () => {
+  const card = screen({}, {}, { ...ALERT_CARD, props: { alert: alertOf({ productName: null, productSlug: null, vatRate: null, targetPriceExclTax: 249.9 }), busy: false, onUpdate: async () => true, onDelete: async () => {} } });
+  assert.match(card.html, /Variante #6 · Produit #12/);
+  assert.match(card.html, /Seuil cible : 249,90 € HT/);
+  assert.equal(card.control('Voir le produit Variante #6'), undefined);
+  assert.doesNotMatch(card.html, /Voir le produit/);
+});
+
+test('the alerts screen has no variant id form, and points to the product pages instead', () => {
+  const user = { sub: 'u1' };
+  const api = { get: async () => [] };
+  const page = screen({}, {}, { file: 'src/components/pages/notifications/catalog-alerts-page.tsx', name: 'CatalogAlertsPage', props: {} },
+    { api, user, initialState: { user, api, alerts: [alertOf({})], error: '' } });
+  assert.match(page.html, /Créez une alerte depuis la fiche d’un produit\./);
+  assert.doesNotMatch(page.html, /Nouvelle alerte|Identifiant de variante|identifiant/i);
+  page.press('Voir le catalogue');
+  assert.deepEqual(page.navigation, [['navigate', '/catalog']]);
+});
+
+test('« Modifier le prix » takes a TTC price and sends it HT, or HT as before without VAT rate', async () => {
+  for (const [alert, typed, sent, label] of [
+    [alertOf({}), '299,99', 249.99, /Nouveau prix cible TTC/],
+    [alertOf({ vatRate: null }), '249,90', 249.9, /Nouveau prix cible HT/],
+  ]) {
+    const updates = [];
+    // The card's states, in order: editing the price, the typed price, its error, confirming the deletion.
+    const card = screen({}, {}, { ...ALERT_CARD, props: { alert, busy: false, onUpdate: async (...args) => { updates.push(args); return true; }, onDelete: async () => {} } },
+      { states: [true, typed, undefined, false] });
+    assert.match(card.html, label);
+    card.labelled('Enregistrer le nouveau prix cible').onPress();
+    await tick();
+    assert.deepEqual(updates, [[7, { targetPriceExclTax: sent }]]);
+  }
+});
