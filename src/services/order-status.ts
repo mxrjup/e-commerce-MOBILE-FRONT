@@ -34,6 +34,16 @@ export type ApiOrderDetailItem = {
   subTotalInclTax: number | string | null;
 };
 
+/** The delivery address copied into the order at checkout: it no longer follows the address book. */
+export type ApiShippingAddress = {
+  recipient: string | null;
+  street: string | null;
+  complement: string | null;
+  zipCode: string;
+  city: string;
+  country: string;
+};
+
 export type ApiOrderDetail = {
   id: number;
   orderNumber: string;
@@ -45,6 +55,8 @@ export type ApiOrderDetail = {
   invoiceUrl: string | null;
   /** A logical reference to an address of the customer's address book. */
   shippingAddressId?: number | null;
+  /** Null for the orders placed before the address was frozen in the order. */
+  shippingAddress?: ApiShippingAddress | null;
   carrier?: string | null;
   trackingNumber?: string | null;
   items: ApiOrderDetailItem[];
@@ -73,7 +85,7 @@ export type OrderDetail = OrderHistoryEntry & {
   carrier: string | null;
   trackingNumber: string | null;
   shippingAddressId: number | null;
-  /** The address found in the address book, or ADDRESS_UNAVAILABLE. */
+  /** The address frozen in the order, else the one found in the address book, else ADDRESS_UNAVAILABLE. */
   shippingAddress: string;
 };
 
@@ -153,9 +165,16 @@ function text(value?: string | null): string | null {
   return value?.trim() || null;
 }
 
-export function formatAddress(address: Address): string {
-  return [address.recipient, address.street, address.complement, `${address.zipCode} ${address.city}`.trim(), address.country]
-    .map(part => part.trim()).filter(Boolean).join(', ');
+type AddressLines = { [K in 'recipient' | 'street' | 'complement' | 'zipCode' | 'city' | 'country']?: string | null };
+
+export function formatAddress(address: AddressLines): string {
+  const town = `${address.zipCode?.trim() ?? ''} ${address.city?.trim() ?? ''}`;
+  return [address.recipient, address.street, address.complement, town, address.country]
+    .map(part => part?.trim() ?? '').filter(Boolean).join(', ');
+}
+
+function frozenAddress(value: ApiOrderDetail): string {
+  return value.shippingAddress ? formatAddress(value.shippingAddress) : '';
 }
 
 /** « transporteur · numéro » once shipped; « Pas encore expédiée » before; nothing when it will never move. */
@@ -164,10 +183,14 @@ export function getTrackingLabel(order: Pick<OrderDetail, 'status' | 'carrier' |
   return order.status === 'NEW' || order.status === 'IN_PREPARATION' ? 'Pas encore expédiée' : null;
 }
 
-/** The order's address is looked up in the customer's address book (it may have been deleted since). */
+/**
+ * The address frozen in the order comes first. Older orders (without it) look up
+ * the address book, where the address may have been edited or deleted since.
+ */
 export function mapOrderDetailResponse(value: ApiOrderDetail, addresses: Address[] = []): OrderDetail {
   const shippingAddressId = value.shippingAddressId ?? null;
   const address = shippingAddressId === null ? undefined : addresses.find(item => item.id === Number(shippingAddressId));
+  const shippingAddress = frozenAddress(value) || (address ? formatAddress(address) : '') || ADDRESS_UNAVAILABLE;
   const status = normalizeOrderStatus(value.status) ?? 'NEW';
   return {
     id: Number(value.id),
@@ -181,7 +204,7 @@ export function mapOrderDetailResponse(value: ApiOrderDetail, addresses: Address
     carrier: text(value.carrier),
     trackingNumber: text(value.trackingNumber),
     shippingAddressId,
-    shippingAddress: address ? formatAddress(address) : ADDRESS_UNAVAILABLE,
+    shippingAddress,
     items: (value.items ?? []).map((item) => ({
       name: item.designation ?? `Article ${item.id}`,
       quantity: Number(item.quantity ?? 0),
@@ -206,7 +229,8 @@ export async function loadOrderHistory(api: OrderApi): Promise<{ orders: OrderHi
 export async function loadOrderDetail(api: OrderApi, id: string): Promise<{ order: OrderDetail | null; error: string }> {
   try {
     const detail = await api.get<ApiOrderDetail>(`/api/orders/${id}`);
-    const addresses = detail.shippingAddressId == null ? [] : await api.get<unknown>('/api/v1/addresses').then(mapAddressListResponse, () => []);
+    // Adresse figee dans la commande : pas besoin du carnet d'adresses.
+    const addresses = frozenAddress(detail) || detail.shippingAddressId == null ? [] : await api.get<unknown>('/api/v1/addresses').then(mapAddressListResponse, () => []);
     return { order: mapOrderDetailResponse(detail, addresses), error: '' };
   } catch (cause) {
     return { order: null, error: cause instanceof ApiError && cause.status === 404 ? '' : getApiErrorMessage(cause) };

@@ -128,3 +128,29 @@ test('the timeline has the real order date on its first step and no invented dat
   assert.deepEqual(getTrackingTimeline('NEW').map(step => step.date), [null, null, null, null]);
   assert.doesNotMatch(JSON.stringify(getTrackingTimeline('SHIPPED', ORDER.createdAt)), /Aujourd|Demain|En cours de livraison|Livraison terminée/);
 });
+
+const FROZEN = { recipient: 'Ada L', street: '9 quai Bas', complement: null, zipCode: '33000', city: 'Bordeaux', country: 'France' };
+const counted = (order, addresses) => {
+  const calls = [];
+  const api = shop(order, addresses);
+  return { calls, api: { get: (path) => { calls.push(path); return api.get(path); } } };
+};
+
+test('the address frozen in the order is shown without calling the address book', async () => {
+  const { calls, api } = counted({ ...ORDER, shippingAddress: FROZEN }, ADDRESSES);
+  const { order } = await loadOrderDetail(api, '7');
+  assert.equal(order.shippingAddress, 'Ada L, 9 quai Bas, 33000 Bordeaux, France');
+  assert.deepEqual(calls, ['/api/orders/7']);
+  const noRecipient = mapOrderDetailResponse({ ...ORDER, shippingAddress: { ...FROZEN, recipient: null, complement: 'Apt 4' } });
+  assert.equal(noRecipient.shippingAddress, '9 quai Bas, Apt 4, 33000 Bordeaux, France');
+});
+
+test('an order without a frozen address still uses the address book, then « Adresse non disponible »', async () => {
+  const found = counted({ ...ORDER, shippingAddress: null }, ADDRESSES);
+  assert.equal((await loadOrderDetail(found.api, '7')).order.shippingAddress, 'Ada L, 5 rue des Lilas, Bât. B, 75011 Paris, France');
+  assert.deepEqual(found.calls, ['/api/orders/7', '/api/v1/addresses']);
+  const deleted = counted({ ...ORDER, shippingAddress: null, shippingAddressId: 99 }, ADDRESSES);
+  assert.equal((await loadOrderDetail(deleted.api, '7')).order.shippingAddress, ADDRESS_UNAVAILABLE);
+  const failed = counted({ ...ORDER, shippingAddress: null }, serverDown());
+  assert.equal((await loadOrderDetail(failed.api, '7')).order.shippingAddress, ADDRESS_UNAVAILABLE);
+});
