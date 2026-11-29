@@ -10,35 +10,42 @@ import { ThemedView } from '@/components/shared/ui/themed-view';
 import { LoginTypography, Radius, Spacing } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useTheme } from '@/hooks/use-theme';
-import { getOrderStatusLabel, getTrackingTimeline, mapOrderDetailResponse, type ApiOrderDetail, type OrderHistoryEntry } from '@/services/order-status';
+import { getOrderStatusLabel, getTrackingTimeline, loadOrderDetail, type OrderHistoryEntry } from '@/services/order-status';
 
 export function OrderDetailPage() {
   const theme = useTheme();
   const api = useApi();
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const numericId = typeof id === 'string' ? id : Array.isArray(id) ? id[0] : '';
-  const [result, setResult] = useState<{ id: string; api: typeof api; order: OrderHistoryEntry | null }>();
-  const current = result?.id === numericId && result.api === api ? result : undefined;
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ id: string; api: typeof api; attempt: number; order: OrderHistoryEntry | null; error: string }>();
+  const current = result?.id === numericId && result.api === api && result.attempt === attempt ? result : undefined;
   const order = numericId ? current?.order : null;
   const loading = !!numericId && !current;
+  const error = current?.error ?? '';
 
   useEffect(() => {
     if (!numericId) return;
     let active = true;
-    api.get<ApiOrderDetail>(`/api/orders/${numericId}`)
-      .then((data) => {
-        if (!active) return;
-        setResult({ id: numericId, api, order: mapOrderDetailResponse(data) });
-      })
-      .catch(() => {
-        if (!active) return;
-        setResult({ id: numericId, api, order: null });
-      });
+    void loadOrderDetail(api, numericId).then((loaded) => {
+      if (active) setResult({ id: numericId, api, attempt, ...loaded });
+    });
     return () => { active = false; };
-  }, [api, numericId]);
+  }, [api, numericId, attempt]);
 
   if (loading) {
     return <ThemedView style={styles.root}><SafeAreaView style={styles.root}><View style={styles.centered}><SideMenu /><ThemedText style={LoginTypography.body}>Chargement du suivi…</ThemedText></View></SafeAreaView></ThemedView>;
+  }
+
+  if (error) {
+    return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
+      <View style={styles.centered}>
+        <SideMenu />
+        <ThemedText accessibilityRole="header" style={LoginTypography.title}>Suivi indisponible</ThemedText>
+        <ThemedText style={LoginTypography.body}>{error}</ThemedText>
+        <Choice label="Réessayer" onPress={() => setAttempt(value => value + 1)} />
+      </View>
+    </SafeAreaView></ThemedView>;
   }
 
   if (!order) {

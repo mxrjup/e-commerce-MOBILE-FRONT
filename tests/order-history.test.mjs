@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getOrderStatusLabel, getTrackingTimeline, getOrderHistoryData, invoiceLink, mapOrderDetailResponse, mapOrderHistoryResponse } from '../src/services/order-status.ts';
+import { ApiError } from '../src/services/api-client.ts';
+import { getOrderStatusLabel, getTrackingTimeline, invoiceLink, loadOrderDetail, loadOrderHistory, mapOrderDetailResponse, mapOrderHistoryResponse } from '../src/services/order-status.ts';
 
 test('order status labels and tracking steps match the mobile flow', () => {
   // Une commande NEW n'est pas encore payee : elle ne doit pas se dire confirmee.
@@ -15,16 +16,6 @@ test('order status labels and tracking steps match the mobile flow', () => {
   assert.deepEqual(timeline.map(step => step.key), ['NEW', 'IN_PREPARATION', 'SHIPPED', 'DELIVERED']);
   assert.equal(timeline[2].state, 'current');
   assert.equal(timeline[3].state, 'upcoming');
-});
-
-test('history data exposes a realistic recent order list', () => {
-  const orders = getOrderHistoryData();
-  assert.ok(Array.isArray(orders));
-  assert.ok(orders.length >= 2);
-  assert.equal(orders[0].status, 'SHIPPED');
-  assert.equal(orders[0].items.length >= 1, true);
-  // Des commandes d'exemple n'ont pas de vraie facture : pas de lien invente.
-  assert.ok(orders.every(order => order.invoiceUrl === null));
 });
 
 const STRIPE = 'https://invoice.stripe.com/i/acct_test/live_abc123';
@@ -47,7 +38,41 @@ test('the history and the detail use the invoice of the API, and none when it ha
     totalInclTax: 200.11, createdAt: '2026-11-29T00:35:00Z', items: [] };
   assert.equal(mapOrderDetailResponse({ ...detail, invoiceUrl: STRIPE }).invoiceUrl, STRIPE);
   assert.equal(mapOrderDetailResponse({ ...detail, invoiceUrl: null }).invoiceUrl, null);
-  // Plus aucun lien fabrique, ni dans les donnees d'exemple ni dans les conversions.
-  const all = JSON.stringify([getOrderHistoryData(), mapOrderHistoryResponse([history(null)]), mapOrderDetailResponse({ ...detail, invoiceUrl: null })]);
+  // Plus aucun lien fabrique dans les conversions.
+  const all = JSON.stringify([mapOrderHistoryResponse([history(null)]), mapOrderDetailResponse({ ...detail, invoiceUrl: null })]);
   assert.doesNotMatch(all, /example\.com/);
+});
+
+const serverDown = () => new ApiError('http_error', 'La requête a échoué (503).', 503);
+
+test('a failed history load gives the error and no order, and a retry gives the real orders', async () => {
+  let calls = 0;
+  const api = { get: async (path) => {
+    calls += 1;
+    assert.equal(path, '/api/orders/history');
+    if (calls === 1) throw serverDown();
+    return [history(null)];
+  } };
+  const failed = await loadOrderHistory(api);
+  assert.deepEqual(failed.orders, []);
+  assert.equal(failed.error, 'Le service est temporairement indisponible.');
+  const retried = await loadOrderHistory(api);
+  assert.equal(retried.error, '');
+  assert.deepEqual(retried.orders.map(order => order.orderNumber), ['CMD-2026-000003']);
+});
+
+test('a failed detail load gives the error, a missing order gives none, and a retry gives the real order', async () => {
+  const detail = { id: 3, orderNumber: 'CMD-2026-000003', status: 'NEW', deliveryMode: 'STANDARD', totalInclTax: 200.11,
+    createdAt: '2026-11-29T00:35:00Z', invoiceUrl: null, items: [] };
+  let calls = 0;
+  const api = { get: async (path) => {
+    calls += 1;
+    assert.equal(path, '/api/orders/3');
+    if (calls === 1) throw serverDown();
+    return detail;
+  } };
+  assert.deepEqual(await loadOrderDetail(api, '3'), { order: null, error: 'Le service est temporairement indisponible.' });
+  assert.equal((await loadOrderDetail(api, '3')).order.orderNumber, 'CMD-2026-000003');
+  const missing = { get: async () => { throw new ApiError('http_error', 'La requête a échoué (404).', 404); } };
+  assert.deepEqual(await loadOrderDetail(missing, '9'), { order: null, error: '' });
 });

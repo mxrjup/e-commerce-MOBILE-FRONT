@@ -22,14 +22,16 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
   const buttons = [];
   const cache = new Map();
   const opened = [];
+  const updates = [];
   const mocks = {
     'react-native': { ...native, Linking: { openURL: async url => opened.push(url) }, Pressable: props => {
       buttons.push(props);
       return React.createElement(native.Pressable, props);
     } },
     'react-native-safe-area-context': { SafeAreaView: native.View },
-    // A page that loads its data in an effect: its first state can be given (the server render runs no effect).
-    ...(deps.initialState ? { react: { ...React, useState: init => init === undefined ? [deps.initialState, () => {}] : React.useState(init) } } : {}),
+    // A page that loads its data in an effect: its first state can be given (the server render runs no effect),
+    // and the updates of its other states are recorded (a retry, for instance).
+    ...(deps.initialState ? { react: { ...React, useState: init => init === undefined ? [deps.initialState, () => {}] : [React.useState(init)[0], update => updates.push(update)] } } : {}),
     'expo-image': { Image: native.Image },
     'expo-router': { useLocalSearchParams: () => params, router: {
       replace: path => navigation.push(['replace', path]), push: path => navigation.push(['push', path]),
@@ -74,7 +76,7 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
   function labelled(label) {
     return buttons.find(p => p.accessibilityLabel === label);
   }
-  return { html, actions, navigation, press, control, labelled, opened };
+  return { html, actions, navigation, press, control, labelled, opened, updates };
 }
 
 test('route passes its slug to the loader and renders loading state', () => {
@@ -194,7 +196,7 @@ test('the order history offers the invoice only when the order has one', () => {
     { id: 1, orderNumber: 'CMD-2026-000001', status: 'NEW', deliveryMode: 'STANDARD', totalInclTax: 200.11, itemCount: 1, createdAt: '2026-11-28T22:06:00Z', invoiceUrl: null },
   ]);
   const result = screen({}, {}, { file: 'src/components/pages/orders/order-history-page.tsx', name: 'OrderHistoryPage', props: {} },
-    { api, user, initialState: { user, api, orders, error: '' } });
+    { api, user, initialState: { user, api, attempt: 0, orders, error: '' } });
   assert.match(result.html, /CMD-2026-000001/);
   assert.match(result.html, /En attente de paiement/);
   assert.equal(result.html.split('Voir la facture</').length - 1, 1, 'Only the paid order has an invoice button');
@@ -204,4 +206,27 @@ test('the order history offers the invoice only when the order has one', () => {
   invoice.onPress();
   assert.deepEqual(result.opened, ['https://invoice.stripe.com/i/acct_test/live_abc']);
   assert.doesNotMatch(result.html, /example\.com/);
+});
+
+test('a failed order history shows the error and a retry, and no example order', () => {
+  const user = { id: 'abc' };
+  const api = { get: async () => [] };
+  const result = screen({}, {}, { file: 'src/components/pages/orders/order-history-page.tsx', name: 'OrderHistoryPage', props: {} },
+    { api, user, initialState: { user, api, attempt: 0, orders: [], error: 'Le service est temporairement indisponible.' } });
+  assert.match(result.html, /Le service est temporairement indisponible\./);
+  assert.doesNotMatch(result.html, /LOG-|CMD-|Voir la facture|Total/);
+  result.press('Réessayer');
+  assert.equal(result.updates.length, 1, 'Retry must start a new load');
+  assert.equal(result.updates[0](0), 1);
+});
+
+test('a failed order detail shows the error and a retry, and no example order', () => {
+  const api = { get: async () => ({}) };
+  const result = screen({}, { id: '3' }, { file: 'src/components/pages/orders/order-detail-page.tsx', name: 'OrderDetailPage', props: {} },
+    { api, initialState: { id: '3', api, attempt: 0, order: null, error: 'Le service est temporairement indisponible.' } });
+  assert.match(result.html, /Le service est temporairement indisponible\./);
+  assert.doesNotMatch(result.html, /LOG-|CMD-|Commande introuvable|Voir la facture/);
+  result.press('Réessayer');
+  assert.equal(result.updates.length, 1, 'Retry must start a new load');
+  assert.equal(result.updates[0](0), 1);
 });

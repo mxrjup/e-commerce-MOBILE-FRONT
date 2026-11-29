@@ -1,3 +1,5 @@
+import { ApiError, getApiErrorMessage } from './api-client.ts';
+
 export type OrderStatusKey = 'NEW' | 'IN_PREPARATION' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
 
 export type OrderTrackingStep = {
@@ -152,54 +154,22 @@ export function mapOrderDetailResponse(value: ApiOrderDetail): OrderHistoryEntry
   };
 }
 
-export function getOrderHistoryData(): OrderHistoryEntry[] {
-  return [
-    {
-      id: 1048,
-      orderNumber: 'LOG-1048',
-      status: 'SHIPPED',
-      deliveryMode: 'Livraison standard',
-      totalInclTax: 1299,
-      itemCount: 2,
-      createdAt: '2026-11-05T09:30:00Z',
-      invoiceUrl: null,
-      trackingNumber: 'LPD 4829 7314',
-      shippingAddress: '12 rue des Foulons, 75011 Paris',
-      items: [
-        { name: 'MacBook Air 13 M2', quantity: 1, price: 1199 },
-        { name: 'Magic Mouse', quantity: 1, price: 99 },
-      ],
-    },
-    {
-      id: 1027,
-      orderNumber: 'LOG-1027',
-      status: 'DELIVERED',
-      deliveryMode: 'Livraison express',
-      totalInclTax: 899,
-      itemCount: 1,
-      createdAt: '2026-10-20T15:15:00Z',
-      invoiceUrl: null,
-      trackingNumber: 'LPD 2514 1980',
-      shippingAddress: '8 boulevard Saint-Germain, 75005 Paris',
-      items: [
-        { name: 'iPhone 15 Pro', quantity: 1, price: 899 },
-      ],
-    },
-    {
-      id: 989,
-      orderNumber: 'LOG-989',
-      status: 'IN_PREPARATION',
-      deliveryMode: 'Retrait magasin',
-      totalInclTax: 459,
-      itemCount: 2,
-      createdAt: '2026-10-08T11:00:00Z',
-      invoiceUrl: null,
-      trackingNumber: 'Magasin central',
-      shippingAddress: 'Paris 13 - Retrait sur place',
-      items: [
-        { name: 'AirPods Pro', quantity: 1, price: 249 },
-        { name: 'Chargeur USB-C', quantity: 1, price: 210 },
-      ],
-    },
-  ];
+type OrderApi = { get<T>(path: string): Promise<T> };
+
+// En cas d'echec, aucune commande d'exemple : la page affiche l'erreur et « Réessayer ».
+export async function loadOrderHistory(api: OrderApi): Promise<{ orders: OrderHistoryEntry[]; error: string }> {
+  try {
+    return { orders: mapOrderHistoryResponse(await api.get<ApiOrderHistoryItem[]>('/api/orders/history')), error: '' };
+  } catch (cause) {
+    return { orders: [], error: getApiErrorMessage(cause) };
+  }
+}
+
+// 404 : la commande n'existe pas (pas d'erreur a reessayer). Autre echec : message d'erreur.
+export async function loadOrderDetail(api: OrderApi, id: string): Promise<{ order: OrderHistoryEntry | null; error: string }> {
+  try {
+    return { order: mapOrderDetailResponse(await api.get<ApiOrderDetail>(`/api/orders/${id}`)), error: '' };
+  } catch (cause) {
+    return { order: null, error: cause instanceof ApiError && cause.status === 404 ? '' : getApiErrorMessage(cause) };
+  }
 }
