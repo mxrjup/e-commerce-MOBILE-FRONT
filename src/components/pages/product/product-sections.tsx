@@ -8,7 +8,8 @@ import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiError, getApiErrorMessage } from '@/services/api-client';
 import { createProductReviewsApi, reviewCommentLimit, type ProductReviewPage, type ReviewInput } from '@/services/product-reviews-api';
-import { unavailableAccessories } from './product-logic';
+import { ProductLink } from '@/components/shared/catalog/catalog-products';
+import type { ProductCard } from '@/services/product-list';
 
 const ratings = [1, 2, 3, 4, 5];
 const ratingFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
@@ -131,12 +132,17 @@ function ReviewForm({ onSave }: { onSave: (review: ReviewInput) => Promise<{ rat
   </View>;
 }
 
-export function ProductAccessories() {
-  return <ProductSection title="Accessoires associés"><ThemedText themeColor="textSecondary">{unavailableAccessories}</ThemedText></ProductSection>;
+// No accessory: no section at all. Otherwise the same cards as the catalog, compact.
+export function ProductAccessories({ accessories }: { accessories: ProductCard[] }) {
+  if (!accessories.length) return null;
+  return <ProductSection title="Accessoires associés">
+    <View style={styles.accessories}>{accessories.map(product => <ProductLink key={product.id} product={product} compact />)}</View>
+  </ProductSection>;
 }
 
 const styles = StyleSheet.create({
   section: { borderTopWidth: 1, paddingTop: Spacing.four, gap: Spacing.small },
+  accessories: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   review: { borderTopWidth: 1, paddingTop: Spacing.small, gap: Spacing.two },
   starButton: { minWidth: ControlSize.touch, minHeight: ControlSize.touch, justifyContent: 'center', alignItems: 'center' },
