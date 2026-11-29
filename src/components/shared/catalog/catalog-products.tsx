@@ -14,21 +14,22 @@ import type { ProductCard, ProductFilters, ProductPageResponse } from '@/service
 const priceFormatter = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 const formatPrice = (price: number) => priceFormatter.format(price);
 
-export function ProductLink({ product }: { product: ProductCard }) {
+/** A catalog card. Compact (an accessory on a product page): image, title, price, and « Indisponible » only when it is. */
+export function ProductLink({ product, compact = false }: { product: ProductCard; compact?: boolean }) {
   const theme = useTheme();
   const [failed, setFailed] = useState(false);
   const image = product.imageUrl && /^https?:\/\//i.test(product.imageUrl) && !failed;
   return <Pressable accessibilityRole="button" accessibilityLabel={`Voir ${product.title}`}
     onPress={() => router.push({ pathname: '/product/[id]', params: { id: product.slug } })}
-    style={({ pressed }) => [styles.card, { borderColor: theme.border, backgroundColor: theme.background, opacity: pressed ? 0.7 : 1 }]}>
-    {image ? <Image source={{ uri: product.imageUrl! }} contentFit="contain" style={styles.image} onError={() => setFailed(true)} />
-      : <View style={[styles.image, styles.emptyImage, { backgroundColor: theme.backgroundElement }]}><ThemedText themeColor="textSecondary">Image indisponible</ThemedText></View>}
-    <ThemedText style={LoginTypography.lead}>{product.title}</ThemedText>
-    <ThemedText themeColor="textSecondary">{product.brand.name} · {product.category.name}</ThemedText>
+    style={({ pressed }) => [styles.card, compact && styles.compactCard, { borderColor: theme.border, backgroundColor: theme.background, opacity: pressed ? 0.7 : 1 }]}>
+    {image ? <Image source={{ uri: product.imageUrl! }} contentFit="contain" style={[styles.image, compact && styles.compactImage]} onError={() => setFailed(true)} />
+      : <View style={[styles.image, compact && styles.compactImage, styles.emptyImage, { backgroundColor: theme.backgroundElement }]}><ThemedText themeColor="textSecondary">Image indisponible</ThemedText></View>}
+    <ThemedText style={compact ? LoginTypography.button : LoginTypography.lead}>{product.title}</ThemedText>
+    {!compact && <ThemedText themeColor="textSecondary">{product.brand.name} · {product.category.name}</ThemedText>}
     <ThemedText style={LoginTypography.button}>{product.variantCount > 1 ? 'À partir de ' : ''}{formatPrice(product.priceInclTax)} TTC</ThemedText>
     {product.regularPriceInclTax !== null && product.regularPriceInclTax > product.priceInclTax && <ThemedText style={styles.oldPrice}>{formatPrice(product.regularPriceInclTax)} TTC</ThemedText>}
-    <ThemedText>{product.available ? 'Disponible' : 'Indisponible'}</ThemedText>
-    <ThemedText themeColor="accent">Voir le produit →</ThemedText>
+    {(!compact || !product.available) && <ThemedText>{product.available ? 'Disponible' : 'Indisponible'}</ThemedText>}
+    {!compact && <ThemedText themeColor="accent">Voir le produit →</ThemedText>}
   </Pressable>;
 }
 
@@ -82,6 +83,9 @@ const styles = StyleSheet.create({
   section: { gap: Spacing.three },
   card: { borderWidth: 1, borderRadius: Radius.panel, padding: Spacing.three, gap: Spacing.two },
   image: { width: '100%', height: 160, borderRadius: Radius.control },
+  // Deux par ligne, quelle que soit la largeur du telephone (168 px fixes n'en laissaient qu'une sur 375 px).
+  compactCard: { width: '47%', padding: Spacing.two, gap: Spacing.one },
+  compactImage: { height: 96 },
   emptyImage: { alignItems: 'center', justifyContent: 'center' },
   oldPrice: { textDecorationLine: 'line-through' },
   pagination: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, justifyContent: 'space-between' },

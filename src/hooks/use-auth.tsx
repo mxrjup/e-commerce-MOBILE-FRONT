@@ -56,11 +56,8 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function formatAuthFailure(mode: AuthMode, provider: AuthProviderId): string {
-  const action = mode === 'register' ? 'L’inscription' : 'La connexion';
-  if (provider === 'google') return `${action} avec Google a échoué. Vérifiez que le fournisseur est activé puis réessayez.`;
-  if (provider === 'apple') return `${action} avec Apple a échoué. Vérifiez que le fournisseur est activé puis réessayez.`;
-  return `${action} a échoué. Veuillez réessayer.`;
+function formatAuthFailure(mode: AuthMode): string {
+  return `${mode === 'register' ? 'L’inscription' : 'La connexion'} a échoué. Veuillez réessayer.`;
 }
 
 function extractAuthCode(callbackUrl: string): string | null {
@@ -151,10 +148,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (code) {
           await accept(await exchangeCode(config, code, request.codeVerifier, redirectUri));
         } else {
-          setError(formatAuthFailure(mode, provider));
+          setError(formatAuthFailure(mode));
         }
       } else if (result.type !== 'cancel' && result.type !== 'dismiss') {
-        setError(formatAuthFailure(mode, provider));
+        setError(formatAuthFailure(mode));
       }
     } catch {
       setError('Impossible de joindre le service d’authentification. Vérifiez votre connexion puis réessayez.');
