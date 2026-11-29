@@ -18,8 +18,27 @@ export type ApiCartItem = {
   available?: boolean;
 };
 
+// The accessories of the cart's products (chosen in the back-office), without
+// those already in the cart, 8 at most; [] for an empty cart.
+export type ApiSuggestedAccessory = {
+  variantId?: number;
+  productName?: string | null;
+  unitPriceExclTax?: number | string | null;
+  vatRate?: number | string | null;
+  available?: boolean;
+  imageUrl?: string | null;
+};
+
 export type ApiCart = {
   items?: ApiCartItem[];
+  suggestedAccessories?: ApiSuggestedAccessory[];
+};
+
+export type SuggestedAccessory = {
+  variantId: number;
+  name: string;
+  priceInclTax: number;
+  available: boolean;
 };
 
 export function normalizeCartItem(item: ApiCartItem): CartLine {
@@ -43,6 +62,15 @@ export function normalizeCartItem(item: ApiCartItem): CartLine {
 // order in which the articles were added, whatever the server sends.
 export function cartLines(items: ApiCartItem[] | undefined): CartLine[] {
   return (items ?? []).map(normalizeCartItem).sort((a, b) => a.id - b.id);
+}
+
+// Every cart response carries its suggestions: the list follows the cart. The
+// price is the one a line of one unit would show, with the same rounding.
+export function suggestedAccessories(cart: ApiCart | null | undefined): SuggestedAccessory[] {
+  return (cart?.suggestedAccessories ?? []).flatMap((item) => {
+    const line = normalizeCartItem({ ...item, id: item.variantId, quantity: 1 });
+    return line.variantId > 0 ? [{ variantId: line.variantId, name: line.name, priceInclTax: getLineTotalInclTax(line), available: line.available }] : [];
+  });
 }
 
 export function getUnitPriceInclTax(item: CartLine): number {

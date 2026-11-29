@@ -35,11 +35,16 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
     // A page that loads its data in an effect: its first state can be given (the server render runs no effect),
     // and the updates of its other states are recorded (a retry, for instance).
     ...(deps.initialState ? { react: { ...React, useState: init => init === undefined ? [deps.initialState, () => {}] : [React.useState(init)[0], update => updates.push(update)] } } : {}),
+    // Or the page's own states, in the order it declares them (the next ones stay real); their updates are recorded as [index, value].
+    ...(deps.states ? { react: { ...React, useState: (() => { let index = 0; return init => {
+      const current = index++;
+      return current < deps.states.length ? [deps.states[current], update => updates.push([current, update])] : React.useState(init);
+    }; })() } } : {}),
     'expo-image': { Image: native.Image },
     'expo-router': { useLocalSearchParams: () => params, router: {
       replace: path => navigation.push(['replace', path]), push: path => navigation.push(['push', path]),
       navigate: path => navigation.push(['navigate', path]),
-    }, usePathname: () => '/' },
+    }, usePathname: () => '/', useFocusEffect: () => {} },
   };
   function load(path) {
     if (path.endsWith('/use-api') || path.endsWith('\\use-api')) return { useApi: () => deps.api ?? null };
@@ -333,4 +338,65 @@ test('sign-in and registration offer the e-mail only, and start it as before', (
   }
   const register = screen({}, {}, { file: 'src/components/pages/login/auth-methods.tsx', name: 'AuthMethods', props: { mode: 'register', onSwitchMode: () => {} } }, { auth: { busy: false } });
   assert.match(register.html, /Créez votre compte client en quelques secondes avec votre adresse e-mail\./);
+});
+
+const CART_PAGE = { file: 'src/components/pages/cart/cart-page.tsx', name: 'CartPage', props: {} };
+const apiSuggestion = (fields) => ({ variantId: 301, productName: 'Housse test', unitPriceExclTax: 16.5, vatRate: 20, available: true, imageUrl: null, ...fields });
+const cartResponse = (items, suggested) => ({ items, suggestedAccessories: suggested });
+const bagLine = { id: 1, variantId: 204, quantity: 1, productName: 'Sac test', unitPriceExclTax: 39, vatRate: 20, available: true, imageUrl: null };
+
+test('cart suggestions come from the cart response, priced like a cart line', async () => {
+  const { cartLines, getLineTotalInclTax, suggestedAccessories } = await import('../src/components/pages/cart/cart-logic.ts');
+  const suggestions = suggestedAccessories(cartResponse([bagLine], [apiSuggestion({}), apiSuggestion({ variantId: 302, productName: 'Câble', unitPriceExclTax: '8.325', available: false })]));
+  assert.deepEqual(suggestions.map(item => [item.variantId, item.name, item.available]), [[301, 'Housse test', true], [302, 'Câble', false]]);
+  // The same rounding as a line of one unit.
+  assert.equal(suggestions[0].priceInclTax, getLineTotalInclTax(cartLines([{ ...apiSuggestion({}), id: 301, quantity: 1 }])[0]));
+  assert.equal(suggestions[0].priceInclTax, 19.8);
+  assert.equal(suggestions[1].priceInclTax, 9.99);
+  assert.deepEqual(suggestedAccessories(cartResponse([], [])), []);
+  assert.deepEqual(suggestedAccessories({ items: [] }), [], 'An older server sends no suggestions');
+  assert.deepEqual(suggestedAccessories(null), []);
+});
+
+test('the cart shows its suggested accessories, and no section without any', async () => {
+  const { cartLines, suggestedAccessories } = await import('../src/components/pages/cart/cart-logic.ts');
+  const api = { get: async () => ({}) };
+  const shown = screen({}, {}, CART_PAGE, { api, states: [cartLines([bagLine]), suggestedAccessories(cartResponse([bagLine], [apiSuggestion({}), apiSuggestion({ variantId: 302, productName: 'Câble test', available: false })])), false, '', false] });
+  assert.match(shown.html, /Accessoires suggérés/);
+  assert.doesNotMatch(shown.html, /Articles disponibles|suggestions sont indisponibles/);
+  assert.match(shown.html, /Housse test/);
+  assert.match(shown.html, /19,80 €/);
+  assert.equal(shown.labelled('Ajouter Housse test').disabled, false);
+  const unavailable = shown.labelled('Ajouter Câble test');
+  assert.equal(unavailable.disabled, true, 'The cart would refuse an unavailable accessory');
+  assert.ok(shown.html.slice(shown.html.indexOf('Câble test')).includes('Indisponible'));
+  for (const suggested of [[], undefined]) {
+    const hidden = screen({}, {}, CART_PAGE, { api, states: [cartLines([bagLine]), suggestedAccessories({ items: [bagLine], suggestedAccessories: suggested }), false, '', false] });
+    assert.doesNotMatch(hidden.html, /Accessoires suggérés|Articles disponibles|suggestions sont indisponibles/);
+  }
+});
+
+test('the suggestions follow the cart: each change shows the answer of the server', async () => {
+  const { cartLines, suggestedAccessories } = await import('../src/components/pages/cart/cart-logic.ts');
+  const calls = [];
+  const after = { add: cartResponse([bagLine, { ...bagLine, id: 2, variantId: 301, productName: 'Housse test' }], [apiSuggestion({ variantId: 303, productName: 'Sacoche' })]),
+    patch: cartResponse([{ ...bagLine, quantity: 2 }], [apiSuggestion({ variantId: 304, productName: 'Filtre' })]),
+    remove: cartResponse([], []) };
+  const api = {
+    get: async () => { calls.push(['get']); return cartResponse([], []); },
+    post: async (...args) => { calls.push(['post', ...args]); return after.add; },
+    patch: async (...args) => { calls.push(['patch', ...args]); return after.patch; },
+    delete: async (...args) => { calls.push(['delete', ...args]); return after.remove; },
+  };
+  const result = screen({}, {}, CART_PAGE, { api, states: [cartLines([bagLine]), suggestedAccessories(cartResponse([bagLine], [apiSuggestion({})])), false, '', false] });
+  const suggestionsShown = () => result.updates.filter(([index]) => index === 1).map(([, value]) => value.map(item => item.name));
+  result.labelled('Ajouter Housse test').onPress();
+  await tick();
+  assert.deepEqual(calls.at(-1), ['post', '/api/cart/items', { variantId: 301, quantity: 1 }, { auth: false }]);
+  result.labelled('Ajouter 1 Sac test').onPress();
+  await tick();
+  result.labelled('Supprimer Sac test').onPress();
+  await tick();
+  assert.deepEqual(suggestionsShown(), [['Sacoche'], ['Filtre'], []]);
+  assert.equal(calls.some(([method, path]) => method === 'get' || String(path).includes('/api/catalog')), false, 'No catalog call, no extra read');
 });
