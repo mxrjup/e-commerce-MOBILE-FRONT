@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { type ApiCart, type CartLine, calculateCartTotals, cartLines, formatPrice, getLineTotalInclTax } from '@/components/pages/cart/cart-logic';
+import { type ApiCart, type CartLine, type SuggestedAccessory, calculateCartTotals, cartLines, formatPrice, getLineTotalInclTax, suggestedAccessories } from '@/components/pages/cart/cart-logic';
+import { ProductImage } from '@/components/shared/catalog/catalog-products';
 import { Choice } from '@/components/shared/forms/choice';
 import { SideMenu } from '@/components/shared/navigation/side-menu';
 import { ThemedText } from '@/components/shared/ui/themed-text';
@@ -12,43 +13,38 @@ import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme
 import { useApi } from '@/hooks/use-api';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/hooks/use-auth';
-import { loadCartRecommendations, type RecommendedItem } from '@/services/cart-recommendations';
 
 export function CartPage() {
   const theme = useTheme();
   const api = useApi();
   const { user } = useAuth();
-  const [recommendedAccessories, setRecommendations] = useState<RecommendedItem[]>([]);
-  const [recommendationError, setRecommendationError] = useState('');
-  useEffect(() => {
-    let active = true;
-    loadCartRecommendations(api).then(items => {
-      if (active) { setRecommendations(items); setRecommendationError(''); }
-    }).catch(() => {
-      if (active) { setRecommendations([]); setRecommendationError('Les suggestions sont indisponibles pour le moment.'); }
-    });
-    return () => { active = false; };
-  }, [api]);
   const [items, setItems] = useState<CartLine[]>([]);
+  const [suggestions, setSuggestions] = useState<SuggestedAccessory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Lines and suggestions come from the same cart response, so they always match.
+  const showCart = useCallback((data: ApiCart | null | undefined) => {
+    setItems(cartLines(data?.items));
+    setSuggestions(suggestedAccessories(data));
+    setError('');
+  }, []);
 
   const refreshCart = useCallback(async () => {
     try {
       setLoading(true);
       // Reading the cart must not trigger a merge. The gateway currently forwards
       // X-Auth-Subject, whereas the merge endpoint still requires X-User-Id.
-      const data = await api.get<ApiCart>('/api/cart', { auth: Boolean(user) });
-      setItems(cartLines(data?.items));
-      setError('');
+      showCart(await api.get<ApiCart>('/api/cart', { auth: Boolean(user) }));
     } catch (cause) {
       setItems([]);
+      setSuggestions([]);
       setError(cause instanceof Error ? cause.message : 'Le panier est indisponible pour le moment.');
     } finally {
       setLoading(false);
     }
-  }, [api, user]);
+  }, [api, user, showCart]);
 
   useFocusEffect(
     useCallback(() => {
@@ -58,11 +54,16 @@ export function CartPage() {
 
   const { subtotal, totalItems } = useMemo(() => calculateCartTotals(items), [items]);
 
-  async function addItem(item: RecommendedItem) {
+  // Each change answers with the new cart: show it, or read it again if the answer is not one.
+  async function showChanged(data: ApiCart | null | undefined) {
+    if (Array.isArray(data?.items)) showCart(data);
+    else await refreshCart();
+  }
+
+  async function addItem(item: SuggestedAccessory) {
     setBusy(true);
     try {
-      await api.post<ApiCart>('/api/cart/items', { variantId: item.id, quantity: 1 }, { auth: Boolean(user) });
-      await refreshCart();
+      await showChanged(await api.post<ApiCart>('/api/cart/items', { variantId: item.variantId, quantity: 1 }, { auth: Boolean(user) }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Impossible d’ajouter cet article.');
     } finally {
@@ -77,13 +78,11 @@ export function CartPage() {
     setBusy(true);
     try {
       if (nextQuantity <= 0) {
-        await api.delete<ApiCart>(`/api/cart/items/${itemId}`, { auth: Boolean(user) });
-        await refreshCart();
+        await showChanged(await api.delete<ApiCart>(`/api/cart/items/${itemId}`, { auth: Boolean(user) }));
         return;
       }
 
-      await api.patch<ApiCart>(`/api/cart/items/${itemId}`, { quantity: nextQuantity }, { auth: Boolean(user) });
-      await refreshCart();
+      await showChanged(await api.patch<ApiCart>(`/api/cart/items/${itemId}`, { quantity: nextQuantity }, { auth: Boolean(user) }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Impossible de mettre à jour le panier.');
     } finally {
@@ -94,8 +93,7 @@ export function CartPage() {
   async function removeItem(itemId: number) {
     setBusy(true);
     try {
-      await api.delete<ApiCart>(`/api/cart/items/${itemId}`, { auth: Boolean(user) });
-      await refreshCart();
+      await showChanged(await api.delete<ApiCart>(`/api/cart/items/${itemId}`, { auth: Boolean(user) }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Impossible de supprimer cet article.');
     } finally {
@@ -127,33 +125,40 @@ export function CartPage() {
               <Choice label="Explorer le catalogue" onPress={() => router.navigate('/catalog')} />
             </View>
           ) : (
-            <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}> 
+            <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
               {items.map((item) => (
                 <View key={item.id} style={styles.lineRow}>
-                  <View style={styles.lineInfo}>
-                    <ThemedText style={LoginTypography.body}>{item.name}</ThemedText>
-                    {!item.available && <ThemedText style={LoginTypography.body} themeColor="danger">Indisponible</ThemedText>}
-                  </View>
-
-                  <View style={styles.lineActions}>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Retirer 1 ${item.name}`} disabled={busy} onPress={() => void updateQuantity(item.id, item.quantity - 1)} style={({ pressed }) => [styles.stepButton, { opacity: pressed || busy ? 0.7 : 1, borderColor: theme.border }]}>
-                      <ThemedText style={LoginTypography.button}>−</ThemedText>
-                    </Pressable>
-
-                    <View style={[styles.quantityBox, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}> 
-                      <ThemedText testID={`cart-quantity-${item.id}`} style={LoginTypography.body}>{item.quantity}</ThemedText>
+                  <ProductImage uri={item.imageUrl} style={styles.lineThumb} compact />
+                  {/* Le nom prend toute la largeur ; quantite et prix passent dessous, sinon un telephone etroit
+                      ne laisse au nom que quelques pixels (une lettre par ligne). */}
+                  <View style={styles.lineBody}>
+                    <View style={styles.lineInfo}>
+                      <ThemedText style={LoginTypography.body}>{item.name}</ThemedText>
+                      {!item.available && <ThemedText style={LoginTypography.body} themeColor="danger">Indisponible</ThemedText>}
                     </View>
 
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Ajouter 1 ${item.name}`} disabled={busy} onPress={() => void updateQuantity(item.id, item.quantity + 1)} style={({ pressed }) => [styles.stepButton, { opacity: pressed || busy ? 0.7 : 1, borderColor: theme.border }]}>
-                      <ThemedText style={LoginTypography.button}>+</ThemedText>
-                    </Pressable>
-                  </View>
+                    <View style={styles.lineControls}>
+                      <View style={styles.lineActions}>
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Retirer 1 ${item.name}`} disabled={busy} onPress={() => void updateQuantity(item.id, item.quantity - 1)} style={({ pressed }) => [styles.stepButton, { opacity: pressed || busy ? 0.7 : 1, borderColor: theme.border }]}>
+                          <ThemedText style={LoginTypography.button}>−</ThemedText>
+                        </Pressable>
 
-                  <View style={styles.priceBlock}>
-                    <ThemedText style={LoginTypography.body}>{formatPrice(getLineTotalInclTax(item))}</ThemedText>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Supprimer ${item.name}`} disabled={busy} onPress={() => void removeItem(item.id)} style={({ pressed }) => [styles.removeButton, { opacity: pressed || busy ? 0.7 : 1, borderColor: theme.border }]}>
-                      <ThemedText style={LoginTypography.body} themeColor="danger">Supprimer</ThemedText>
-                    </Pressable>
+                        <View style={[styles.quantityBox, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+                          <ThemedText testID={`cart-quantity-${item.id}`} style={LoginTypography.body}>{item.quantity}</ThemedText>
+                        </View>
+
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Ajouter 1 ${item.name}`} disabled={busy} onPress={() => void updateQuantity(item.id, item.quantity + 1)} style={({ pressed }) => [styles.stepButton, { opacity: pressed || busy ? 0.7 : 1, borderColor: theme.border }]}>
+                          <ThemedText style={LoginTypography.button}>+</ThemedText>
+                        </Pressable>
+                      </View>
+
+                      <View style={styles.priceBlock}>
+                        <ThemedText style={LoginTypography.body}>{formatPrice(getLineTotalInclTax(item))}</ThemedText>
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Supprimer ${item.name}`} disabled={busy} onPress={() => void removeItem(item.id)} style={({ pressed }) => [styles.removeButton, { opacity: pressed || busy ? 0.7 : 1, borderColor: theme.border }]}>
+                          <ThemedText style={LoginTypography.body} themeColor="danger">Supprimer</ThemedText>
+                        </Pressable>
+                      </View>
+                    </View>
                   </View>
                 </View>
               ))}
@@ -165,27 +170,25 @@ export function CartPage() {
             </View>
           )}
 
-          <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}> 
-            <ThemedText accessibilityRole="header" style={LoginTypography.label} themeColor="textMuted">Articles disponibles</ThemedText>
-            {!!recommendationError && <ThemedText accessibilityRole="alert">{recommendationError}</ThemedText>}
+          {/* Les accessoires des produits du panier, renvoyes avec le panier : sans accessoire, pas de section. */}
+          {suggestions.length > 0 && <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
+            <ThemedText accessibilityRole="header" style={LoginTypography.label} themeColor="textMuted">Accessoires suggérés</ThemedText>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recommendationList}>
-              {recommendedAccessories.map((item) => (
-                <View key={item.id} style={[styles.recommendationCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-                  <View style={[styles.thumb, { backgroundColor: theme.backgroundSelected }]}>
-                    <ThemedText style={LoginTypography.label} themeColor="textMuted">{item.name.charAt(0)}</ThemedText>
-                  </View>
+              {suggestions.map((item) => (
+                <View key={item.variantId} style={[styles.recommendationCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+                  <ProductImage uri={item.imageUrl} style={styles.thumb} compact />
                   <ThemedText style={LoginTypography.body}>{item.name}</ThemedText>
-                  <ThemedText themeColor="textSecondary" style={LoginTypography.body}>{item.description}</ThemedText>
+                  {!item.available && <ThemedText style={LoginTypography.body} themeColor="danger">Indisponible</ThemedText>}
                   <View style={styles.recommendationFooter}>
-                    <ThemedText style={LoginTypography.button}>{formatPrice(item.price)}</ThemedText>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Ajouter ${item.name}`} disabled={busy} onPress={() => void addItem(item)} style={({ pressed }) => [styles.addButton, { backgroundColor: theme.accent, opacity: pressed || busy ? 0.8 : 1 }]}> 
+                    <ThemedText style={LoginTypography.button}>{formatPrice(item.priceInclTax)}</ThemedText>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Ajouter ${item.name}`} accessibilityState={{ disabled: busy || !item.available }} disabled={busy || !item.available} onPress={() => void addItem(item)} style={({ pressed }) => [styles.addButton, { backgroundColor: theme.accent, opacity: !item.available ? 0.45 : pressed || busy ? 0.8 : 1 }]}>
                       <ThemedText themeColor="onAccent" style={LoginTypography.button}>Ajouter</ThemedText>
                     </Pressable>
                   </View>
                 </View>
               ))}
             </ScrollView>
-          </View>
+          </View>}
 
           <View style={styles.footerActions}>
             <Pressable
@@ -212,8 +215,11 @@ const styles = StyleSheet.create({
   countBadge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: Radius.pill, borderWidth: 1 },
   card: { borderWidth: 1, borderRadius: Radius.card, padding: 16, gap: 16 },
   notice: { borderWidth: 1, borderRadius: Radius.control, padding: 12 },
-  lineRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  lineInfo: { flex: 1, gap: 4 },
+  lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 10 },
+  lineBody: { flex: 1, gap: 8 },
+  lineControls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  lineThumb: { width: 64, height: 64, borderRadius: Radius.control },
+  lineInfo: { gap: 4 },
   lineActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepButton: { minWidth: 36, minHeight: 36, borderWidth: 1, borderRadius: Radius.control, justifyContent: 'center', alignItems: 'center' },
   quantityBox: { minWidth: 32, minHeight: 32, borderWidth: 1, borderRadius: Radius.control, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8 },
@@ -222,7 +228,7 @@ const styles = StyleSheet.create({
   summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 12, borderTopWidth: 1 },
   recommendationList: { gap: 12, paddingVertical: 8 },
   recommendationCard: { width: 180, borderWidth: 1, borderRadius: Radius.card, padding: 12, gap: 8, marginRight: 12 },
-  thumb: { height: 90, borderRadius: Radius.control, alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: '100%', height: 90, borderRadius: Radius.control },
   recommendationFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   addButton: { borderRadius: Radius.control, minHeight: 36, paddingHorizontal: 10, justifyContent: 'center', alignItems: 'center' },
   footerActions: { paddingTop: 8 },

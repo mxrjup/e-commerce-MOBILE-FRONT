@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native';
 import { Choice } from '@/components/shared/forms/choice';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { LoginTypography, Radius, Spacing } from '@/constants/theme';
@@ -14,16 +14,27 @@ import type { ProductCard, ProductFilters, ProductPageResponse } from '@/service
 const priceFormatter = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 const formatPrice = (price: number) => priceFormatter.format(price);
 
+/**
+ * A product photo (http(s) only, shown whole), or the catalog placeholder when
+ * there is none or it fails to load. Shared by the catalog cards and the cart.
+ */
+export function ProductImage({ uri, style, compact = false }: { uri: string | null | undefined; style: StyleProp<ImageStyle>; compact?: boolean }) {
+  const theme = useTheme();
+  const [failed, setFailed] = useState(false);
+  return uri && /^https?:\/\//i.test(uri) && !failed
+    ? <Image source={{ uri }} contentFit="contain" style={style} onError={() => setFailed(true)} />
+    : <View style={[style, styles.emptyImage, { backgroundColor: theme.backgroundElement }]}>
+      <ThemedText themeColor="textSecondary" style={compact ? styles.compactPlaceholder : undefined}>Image indisponible</ThemedText>
+    </View>;
+}
+
 /** A catalog card. Compact (an accessory on a product page): image, title, price, and « Indisponible » only when it is. */
 export function ProductLink({ product, compact = false }: { product: ProductCard; compact?: boolean }) {
   const theme = useTheme();
-  const [failed, setFailed] = useState(false);
-  const image = product.imageUrl && /^https?:\/\//i.test(product.imageUrl) && !failed;
   return <Pressable accessibilityRole="button" accessibilityLabel={`Voir ${product.title}`}
     onPress={() => router.push({ pathname: '/product/[id]', params: { id: product.slug } })}
     style={({ pressed }) => [styles.card, compact && styles.compactCard, { borderColor: theme.border, backgroundColor: theme.background, opacity: pressed ? 0.7 : 1 }]}>
-    {image ? <Image source={{ uri: product.imageUrl! }} contentFit="contain" style={[styles.image, compact && styles.compactImage]} onError={() => setFailed(true)} />
-      : <View style={[styles.image, compact && styles.compactImage, styles.emptyImage, { backgroundColor: theme.backgroundElement }]}><ThemedText themeColor="textSecondary">Image indisponible</ThemedText></View>}
+    <ProductImage uri={product.imageUrl} style={[styles.image, compact && styles.compactImage]} />
     <ThemedText style={compact ? LoginTypography.button : LoginTypography.lead}>{product.title}</ThemedText>
     {!compact && <ThemedText themeColor="textSecondary">{product.brand.name} · {product.category.name}</ThemedText>}
     <ThemedText style={LoginTypography.button}>{product.variantCount > 1 ? 'À partir de ' : ''}{formatPrice(product.priceInclTax)} TTC</ThemedText>
@@ -87,6 +98,7 @@ const styles = StyleSheet.create({
   compactCard: { width: '47%', padding: Spacing.two, gap: Spacing.one },
   compactImage: { height: 96 },
   emptyImage: { alignItems: 'center', justifyContent: 'center' },
+  compactPlaceholder: { fontSize: 11, lineHeight: 14, textAlign: 'center' },
   oldPrice: { textDecorationLine: 'line-through' },
   pagination: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, justifyContent: 'space-between' },
 });
