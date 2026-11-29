@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { productHref } from '@/components/pages/product/product-logic';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -110,7 +111,7 @@ export function CatalogAlertCard({
           <Pressable
             accessibilityRole="link"
             accessibilityLabel={`Voir le produit ${name}`}
-            onPress={() => router.push({ pathname: '/product/[id]', params: { id: alert.productSlug! } })}
+            onPress={() => router.push(productHref(alert.productSlug!, alert.variantId))}
             style={({ pressed }) => pressed && styles.pressed}
           >
             <ThemedText style={styles.variantTitle}>{name}</ThemedText>

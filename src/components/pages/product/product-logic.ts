@@ -1,6 +1,18 @@
 import type { CreateCatalogAlertPayload } from '@/services/notifications-api';
 import type { ProductDetail, ProductVariant } from '@/services/product-detail';
 
+/** The variant asked for by the link (?variant=13), or undefined when it is not a positive id. */
+export function variantParam(param: string | string[] | undefined): number | undefined {
+  const value = typeof param === 'string' ? param.trim() : '';
+  const id = /^\d+$/.test(value) ? Number(value) : NaN;
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
+
+/** A link to a product page, on a given variant (an alert, a notification) or on its default one. */
+export function productHref(slug: string, variantId?: number | null) {
+  return { pathname: '/product/[id]' as const, params: variantId ? { id: slug, variant: String(variantId) } : { id: slug } };
+}
+
 export function productSlug(param: string | string[] | undefined): string {
   return typeof param === 'string' ? param : '';
 }
