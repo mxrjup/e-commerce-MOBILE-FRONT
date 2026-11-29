@@ -129,30 +129,36 @@ export function CartPage() {
               {items.map((item) => (
                 <View key={item.id} style={styles.lineRow}>
                   <ProductImage uri={item.imageUrl} style={styles.lineThumb} compact />
-                  <View style={styles.lineInfo}>
-                    <ThemedText style={LoginTypography.body}>{item.name}</ThemedText>
-                    {!item.available && <ThemedText style={LoginTypography.body} themeColor="danger">Indisponible</ThemedText>}
-                  </View>
-
-                  <View style={styles.lineActions}>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Retirer 1 ${item.name}`} disabled={busy} onPress={() => void updateQuantity(item.id, item.quantity - 1)} style={({ pressed }) => [styles.stepButton, { opacity: pressed || busy ? 0.7 : 1, borderColor: theme.border }]}>
-                      <ThemedText style={LoginTypography.button}>−</ThemedText>
-                    </Pressable>
-
-                    <View style={[styles.quantityBox, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-                      <ThemedText testID={`cart-quantity-${item.id}`} style={LoginTypography.body}>{item.quantity}</ThemedText>
+                  {/* Le nom prend toute la largeur ; quantite et prix passent dessous, sinon un telephone etroit
+                      ne laisse au nom que quelques pixels (une lettre par ligne). */}
+                  <View style={styles.lineBody}>
+                    <View style={styles.lineInfo}>
+                      <ThemedText style={LoginTypography.body}>{item.name}</ThemedText>
+                      {!item.available && <ThemedText style={LoginTypography.body} themeColor="danger">Indisponible</ThemedText>}
                     </View>
 
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Ajouter 1 ${item.name}`} disabled={busy} onPress={() => void updateQuantity(item.id, item.quantity + 1)} style={({ pressed }) => [styles.stepButton, { opacity: pressed || busy ? 0.7 : 1, borderColor: theme.border }]}>
-                      <ThemedText style={LoginTypography.button}>+</ThemedText>
-                    </Pressable>
-                  </View>
+                    <View style={styles.lineControls}>
+                      <View style={styles.lineActions}>
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Retirer 1 ${item.name}`} disabled={busy} onPress={() => void updateQuantity(item.id, item.quantity - 1)} style={({ pressed }) => [styles.stepButton, { opacity: pressed || busy ? 0.7 : 1, borderColor: theme.border }]}>
+                          <ThemedText style={LoginTypography.button}>−</ThemedText>
+                        </Pressable>
 
-                  <View style={styles.priceBlock}>
-                    <ThemedText style={LoginTypography.body}>{formatPrice(getLineTotalInclTax(item))}</ThemedText>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Supprimer ${item.name}`} disabled={busy} onPress={() => void removeItem(item.id)} style={({ pressed }) => [styles.removeButton, { opacity: pressed || busy ? 0.7 : 1, borderColor: theme.border }]}>
-                      <ThemedText style={LoginTypography.body} themeColor="danger">Supprimer</ThemedText>
-                    </Pressable>
+                        <View style={[styles.quantityBox, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+                          <ThemedText testID={`cart-quantity-${item.id}`} style={LoginTypography.body}>{item.quantity}</ThemedText>
+                        </View>
+
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Ajouter 1 ${item.name}`} disabled={busy} onPress={() => void updateQuantity(item.id, item.quantity + 1)} style={({ pressed }) => [styles.stepButton, { opacity: pressed || busy ? 0.7 : 1, borderColor: theme.border }]}>
+                          <ThemedText style={LoginTypography.button}>+</ThemedText>
+                        </Pressable>
+                      </View>
+
+                      <View style={styles.priceBlock}>
+                        <ThemedText style={LoginTypography.body}>{formatPrice(getLineTotalInclTax(item))}</ThemedText>
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Supprimer ${item.name}`} disabled={busy} onPress={() => void removeItem(item.id)} style={({ pressed }) => [styles.removeButton, { opacity: pressed || busy ? 0.7 : 1, borderColor: theme.border }]}>
+                          <ThemedText style={LoginTypography.body} themeColor="danger">Supprimer</ThemedText>
+                        </Pressable>
+                      </View>
+                    </View>
                   </View>
                 </View>
               ))}
@@ -209,9 +215,11 @@ const styles = StyleSheet.create({
   countBadge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: Radius.pill, borderWidth: 1 },
   card: { borderWidth: 1, borderRadius: Radius.card, padding: 16, gap: 16 },
   notice: { borderWidth: 1, borderRadius: Radius.control, padding: 12 },
-  lineRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 10 },
+  lineBody: { flex: 1, gap: 8 },
+  lineControls: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   lineThumb: { width: 64, height: 64, borderRadius: Radius.control },
-  lineInfo: { flex: 1, gap: 4 },
+  lineInfo: { gap: 4 },
   lineActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepButton: { minWidth: 36, minHeight: 36, borderWidth: 1, borderRadius: Radius.control, justifyContent: 'center', alignItems: 'center' },
   quantityBox: { minWidth: 32, minHeight: 32, borderWidth: 1, borderRadius: Radius.control, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8 },
