@@ -108,12 +108,13 @@ function ProductContent({ product, variant, onSelect }: {
   </>;
 }
 
-export function ProductPage({ slug }: { slug: string }) {
+export function ProductPage({ slug, initialVariantId }: { slug: string; initialVariantId?: number }) {
   const { data, loading, error, notFound, retry } = useProduct(slug);
   const theme = useTheme();
   // La variante choisie vit ici : la fiche l'affiche, la barre du bas l'ajoute au panier. Un id qui
   // n'est pas celui de ce produit (produit change, ou rien choisi) retombe sur la variante par defaut.
-  const [selectedId, setSelectedId] = useState<number>();
+  // Ouverte depuis une alerte ou une notification, la fiche part de la variante suivie (?variant=).
+  const [selectedId, setSelectedId] = useState<number | undefined>(initialVariantId);
   const variant = data ? data.variants.find(v => v.id === selectedId) ?? defaultVariant(data) : undefined;
   return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
     <ScrollView contentContainerStyle={styles.content}>

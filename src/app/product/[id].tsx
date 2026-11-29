@@ -1,9 +1,11 @@
 import { ProductPage } from '@/components/pages/product/product-page';
-import { productSlug } from '@/components/pages/product/product-logic';
+import { productSlug, variantParam } from '@/components/pages/product/product-logic';
 import { useLocalSearchParams } from 'expo-router';
 
 export default function ProductScreen() {
-  const { id } = useLocalSearchParams<{ id?: string | string[] }>();
+  const { id, variant } = useLocalSearchParams<{ id?: string | string[]; variant?: string | string[] }>();
   const slug = productSlug(id);
-  return <ProductPage key={slug} slug={slug} />;
+  const variantId = variantParam(variant);
+  // Another variant of the same product is another page start.
+  return <ProductPage key={`${slug}:${variantId ?? ''}`} slug={slug} initialVariantId={variantId} />;
 }

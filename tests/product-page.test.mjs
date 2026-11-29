@@ -472,7 +472,8 @@ test('an alert card names the product, opens its page and shows its target TTC',
   assert.match(card.html, /Seuil cible : 380,11 € TTC/);
   assert.doesNotMatch(card.html, /Variante #6|€ HT/);
   card.labelled('Voir le produit Sony WH-1000XM5 - Argent').onPress();
-  assert.deepEqual(card.navigation, [['push', { pathname: '/product/[id]', params: { id: 'sony-wh-1000xm5' } }]]);
+  // On the followed variant, not the default one.
+  assert.deepEqual(card.navigation, [['push', { pathname: '/product/[id]', params: { id: 'sony-wh-1000xm5', variant: '6' } }]]);
 });
 
 test('an older alert card keeps « Variante #id », HT prices and no link', () => {
@@ -516,14 +517,51 @@ test('a notification about a product opens its page; the others are unchanged', 
   const { mapNotificationResponse } = await import('../src/services/notifications-api.ts');
   const base = { id: 4, type: 'VARIANT_ALERT', title: 'Baisse de prix', message: 'Sony WH-1000XM5 - Argent est passé de 380,11 € à 378,91 € TTC.',
     read: true, readAt: null, createdAt: '2026-11-30T10:00:00Z', variantAlert: null };
-  const linked = mapNotificationResponse({ ...base, productSlug: 'sony-wh-1000xm5' });
+  const linked = mapNotificationResponse({ ...base, productSlug: 'sony-wh-1000xm5', variantId: 13 });
   const card = screen({}, {}, { ...NOTIFICATION_CARD, props: { notification: linked, busy: false, onMarkRead: async () => {} } });
   assert.match(card.html, /378,91 € TTC/);
   card.labelled('Voir le produit : Baisse de prix').onPress();
-  assert.deepEqual(card.navigation, [['push', { pathname: '/product/[id]', params: { id: 'sony-wh-1000xm5' } }]]);
+  assert.deepEqual(card.navigation, [['push', { pathname: '/product/[id]', params: { id: 'sony-wh-1000xm5', variant: '13' } }]]);
+  // An older server sends no variant: the product page opens on its default one.
+  const older = mapNotificationResponse({ ...base, productSlug: 'sony-wh-1000xm5' });
+  assert.equal(older.variantId, null);
+  const olderCard = screen({}, {}, { ...NOTIFICATION_CARD, props: { notification: older, busy: false, onMarkRead: async () => {} } });
+  olderCard.labelled('Voir le produit : Baisse de prix').onPress();
+  assert.deepEqual(olderCard.navigation, [['push', { pathname: '/product/[id]', params: { id: 'sony-wh-1000xm5' } }]]);
   for (const notification of [mapNotificationResponse(base), mapNotificationResponse({ ...base, type: 'ORDER_UPDATE', productSlug: null })]) {
     assert.equal(notification.productSlug, null);
     const plain = screen({}, {}, { ...NOTIFICATION_CARD, props: { notification, busy: false, onMarkRead: async () => {} } });
     assert.doesNotMatch(plain.html, /Voir le produit/);
   }
+});
+
+const colours = () => sellable(true, {
+  attributes: [{ name: 'Couleur', values: ['Noir', 'Argent'] }],
+  variants: [
+    { id: 12, sku: 'WH-NOIR', values: { Couleur: 'Noir' }, priceInclTax: 379, regularPriceInclTax: null, ecoTaxInclTax: null, available: true, lowStock: false, images: [] },
+    { id: 13, sku: 'WH-ARG', values: { Couleur: 'Argent' }, priceInclTax: 378.91, regularPriceInclTax: null, ecoTaxInclTax: null, available: true, lowStock: false, images: [] },
+  ],
+});
+
+test('a product link with ?variant= opens the page on that variant', () => {
+  const result = screen(colours(), { id: 'test-slug', variant: '13' });
+  assert.match(result.html, /Référence : WH-ARG/);
+  assert.match(result.html, /378,91/);
+  assert.match(result.html, /Couleur : Argent/);
+});
+
+test('an unknown or invalid ?variant= falls back to the default variant', () => {
+  for (const variant of [undefined, '99', 'abc', '0', '-13', '13.5', ['13', '12'], '']) {
+    const result = screen(colours(), { id: 'test-slug', variant });
+    assert.match(result.html, /Référence : WH-NOIR/, String(variant));
+  }
+});
+
+test('the variant of a product link is read only from a positive id', async () => {
+  const { productHref, variantParam } = await import('../src/components/pages/product/product-logic.ts');
+  assert.equal(variantParam('13'), 13);
+  assert.equal(variantParam(' 13 '), 13);
+  for (const raw of [undefined, '', 'abc', '0', '-1', '1e3', '13.5', ['13']]) assert.equal(variantParam(raw), undefined, String(raw));
+  assert.deepEqual(productHref('sony', 13), { pathname: '/product/[id]', params: { id: 'sony', variant: '13' } });
+  for (const none of [undefined, null, 0]) assert.deepEqual(productHref('sony', none), { pathname: '/product/[id]', params: { id: 'sony' } });
 });
