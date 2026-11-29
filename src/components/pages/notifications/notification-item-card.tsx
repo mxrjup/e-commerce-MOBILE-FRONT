@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/shared/ui/themed-text';
@@ -97,6 +98,21 @@ export function NotificationItemCard({
               : ''}
           </ThemedText>
         </View>
+      )}
+
+      {!!notification.productSlug && (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Voir le produit : ${notification.title}`}
+          onPress={() => router.push({ pathname: '/product/[id]', params: { id: notification.productSlug! } })}
+          style={({ pressed }) => [
+            styles.secondaryButton,
+            { backgroundColor: theme.background, borderColor: theme.borderStrong },
+            pressed && styles.pressed,
+          ]}
+        >
+          <ThemedText style={styles.buttonText}>Voir le produit →</ThemedText>
+        </Pressable>
       )}
 
       {!notification.read && (
