@@ -116,9 +116,12 @@ test('Avis : publier une note et retrouver son commentaire sur la fiche', async 
   try {
     await visitor.goto('/product/e2e-station');
     await expect(visitor.getByText('Connectez-vous pour donner votre avis.', { exact: true })).toBeVisible();
-    await expect(visitor.getByText(comment, { exact: true })).toBeVisible();
     await expect(visitor.getByText('4 / 5', { exact: true })).toBeVisible();
     await expect(visitor.getByText('1 avis', { exact: true })).toBeVisible();
+    // Les avis sont masqués par défaut.
+    await expect(visitor.getByText(comment, { exact: true })).toBeHidden();
+    await visitor.getByRole('button', { name: 'Afficher les avis (1)' }).click();
+    await expect(visitor.getByText(comment, { exact: true })).toBeVisible();
   } finally {
     await visitor.close();
   }

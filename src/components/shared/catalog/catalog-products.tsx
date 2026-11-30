@@ -9,7 +9,7 @@ import { useApi } from '@/hooks/use-api';
 import { useTheme } from '@/hooks/use-theme';
 import { getApiErrorMessage } from '@/services/api-client';
 import { createCatalogApi } from '@/services/catalog-api';
-import type { ProductCard, ProductFilters, ProductPageResponse } from '@/services/product-list';
+import { cardRating, type ProductCard, type ProductFilters, type ProductPageResponse } from '@/services/product-list';
 
 const priceFormatter = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 const formatPrice = (price: number) => priceFormatter.format(price);
@@ -31,12 +31,14 @@ export function ProductImage({ uri, style, compact = false }: { uri: string | nu
 /** A catalog card. Compact (an accessory on a product page): image, title, price, and « Indisponible » only when it is. */
 export function ProductLink({ product, compact = false }: { product: ProductCard; compact?: boolean }) {
   const theme = useTheme();
+  const rating = cardRating(product);
   return <Pressable accessibilityRole="button" accessibilityLabel={`Voir ${product.title}`}
     onPress={() => router.push({ pathname: '/product/[id]', params: { id: product.slug } })}
     style={({ pressed }) => [styles.card, compact && styles.compactCard, { borderColor: theme.border, backgroundColor: theme.background, opacity: pressed ? 0.7 : 1 }]}>
     <ProductImage uri={product.imageUrl} style={[styles.image, compact && styles.compactImage]} />
     <ThemedText style={compact ? LoginTypography.button : LoginTypography.lead}>{product.title}</ThemedText>
     {!compact && <ThemedText themeColor="textSecondary">{product.brand.name} · {product.category.name}</ThemedText>}
+    {rating && <ThemedText accessibilityLabel={rating.label} themeColor="accent">{rating.text}</ThemedText>}
     <ThemedText style={LoginTypography.button}>{product.variantCount > 1 ? 'À partir de ' : ''}{formatPrice(product.priceInclTax)} TTC</ThemedText>
     {product.regularPriceInclTax !== null && product.regularPriceInclTax > product.priceInclTax && <ThemedText style={styles.oldPrice}>{formatPrice(product.regularPriceInclTax)} TTC</ThemedText>}
     {(!compact || !product.available) && <ThemedText>{product.available ? 'Disponible' : 'Indisponible'}</ThemedText>}

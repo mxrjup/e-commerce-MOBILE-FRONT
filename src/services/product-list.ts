@@ -5,6 +5,8 @@ export type ProductCard = {
   brand: { name: string; slug: string }; category: { name: string; slug: string };
   priceInclTax: number; regularPriceInclTax: number | null;
   imageUrl: string | null; available: boolean; variantCount: number;
+  /** Absents d'une API plus ancienne ; null et 0 sans avis. */
+  averageRating?: number | null; reviewCount?: number;
 };
 export type ProductPageResponse = { content: ProductCard[]; page: number; size: number; totalElements: number; totalPages: number };
 
@@ -27,7 +29,21 @@ export function isProductCard(value: unknown): value is ProductCard {
   return !!p && typeof p === 'object' && integer(p.id, 1) && typeof p.slug === 'string' && !!p.slug.trim()
     && typeof p.title === 'string' && !!p.title.trim() && reference(p.brand) && reference(p.category)
     && money(p.priceInclTax) && (p.regularPriceInclTax === null || money(p.regularPriceInclTax))
-    && (p.imageUrl === null || typeof p.imageUrl === 'string') && typeof p.available === 'boolean' && integer(p.variantCount, 1);
+    && (p.imageUrl === null || typeof p.imageUrl === 'string') && typeof p.available === 'boolean' && integer(p.variantCount, 1)
+    && (p.averageRating === undefined || p.averageRating === null || (typeof p.averageRating === 'number' && p.averageRating >= 1 && p.averageRating <= 5))
+    && (p.reviewCount === undefined || integer(p.reviewCount, 0));
+}
+
+const ratingFormat = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** « ★ 4,3 (4 avis) » pour une carte notée, null sans avis. */
+export function cardRating(card: Pick<ProductCard, 'averageRating' | 'reviewCount'>) {
+  if (!card.reviewCount || card.averageRating === null || card.averageRating === undefined) return null;
+  const rating = ratingFormat.format(card.averageRating);
+  return {
+    text: `★ ${rating} (${card.reviewCount} avis)`,
+    label: `Noté ${rating} sur 5, ${card.reviewCount} avis`,
+  };
 }
 
 export function parseProductList(value: unknown): ProductPageResponse {
