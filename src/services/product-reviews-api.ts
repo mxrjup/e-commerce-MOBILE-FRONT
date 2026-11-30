@@ -31,6 +31,11 @@ export function createProductReviewsApi(client: Pick<ReturnType<typeof createApi
     async list(slug: string, page: number) {
       return client.get<ProductReviewPage>(`${path(slug)}?page=${page}&size=20`, { auth: false });
     },
+    /** The signed-in customer's own review of this product, or null if they have not written one (204). */
+    async mine(slug: string): Promise<ProductReview | null> {
+      const review = await client.get<ProductReview | undefined>(`${path(slug)}/mine`);
+      return review && typeof review === 'object' && typeof review.rating === 'number' ? review : null;
+    },
     async save(slug: string, review: ReviewInput) {
       return client.post<ProductReview>(path(slug), { rating: review.rating, comment: review.comment.trim() });
     },

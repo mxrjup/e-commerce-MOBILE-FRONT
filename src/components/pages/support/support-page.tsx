@@ -36,7 +36,7 @@ export function SupportPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [filter, setFilter] = useState<TicketFilter>('ALL');
 
-  const current = user && result?.user === user && result.api === api ? result : undefined;
+  const current = user && result?.user?.sub === user.sub ? result : undefined;
   const allTickets = current?.tickets ?? [];
   const loadError = current?.error ?? '';
   const loading = !!user && !current;

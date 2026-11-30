@@ -210,3 +210,16 @@ test('profile and address API helpers call expected endpoints with bearer token'
     globalThis.fetch = originalFetch;
   }
 });
+test('final test bugs 1 and 2: the phone and the French postal code are checked before sending', async () => {
+  const { validateUserProfile, validateAddress } = await import('../src/services/user-profile-api.ts');
+  const profile = { firstName: 'Camille', lastName: 'Durand' };
+  assert.equal(validateUserProfile({ ...profile, phone: '' }).phone, undefined);
+  assert.equal(validateUserProfile({ ...profile, phone: '+33 6 12 34 56 78' }).phone, undefined);
+  assert.match(validateUserProfile({ ...profile, phone: 'abc' }).phone, /Numéro invalide/);
+  assert.match(validateUserProfile({ ...profile, phone: '06 12' }).phone, /Numéro invalide/);
+
+  const address = { label: '', recipient: 'Camille', street: '1 rue', complement: '', zipCode: '34090', city: 'Montpellier', country: 'France', isDefault: false };
+  assert.equal(validateAddress(address).zipCode, undefined);
+  assert.match(validateAddress({ ...address, zipCode: '3400' }).zipCode, /5 chiffres/);
+  assert.equal(validateAddress({ ...address, zipCode: '1000', country: 'Belgique' }).zipCode, undefined);
+});

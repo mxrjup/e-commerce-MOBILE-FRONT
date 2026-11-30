@@ -56,7 +56,7 @@ export function SupportTicketDetailPage() {
   const replyInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const current =
-    user && ticketId && result?.ticketId === ticketId && result.user === user && result.api === api
+    user && ticketId && result?.ticketId === ticketId && result.user?.sub === user.sub
       ? result
       : undefined;
 

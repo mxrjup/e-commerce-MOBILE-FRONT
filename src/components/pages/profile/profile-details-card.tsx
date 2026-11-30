@@ -68,6 +68,10 @@ export function ProfileDetailsCard({
       lastNameRef.current?.focus();
       return;
     }
+    if (errors.phone) {
+      phoneRef.current?.focus();
+      return;
+    }
 
     const ok = await onSave({ firstName, lastName, phone });
     if (ok) {
@@ -225,7 +229,12 @@ export function ProfileDetailsCard({
             <TextInput
               ref={phoneRef}
               value={phone}
-              onChangeText={setPhone}
+              onChangeText={(value) => {
+                setPhone(value);
+                if (fieldErrors.phone) {
+                  setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                }
+              }}
               accessibilityLabel="Téléphone"
               keyboardType="phone-pad"
               autoComplete="tel"
@@ -238,10 +247,15 @@ export function ProfileDetailsCard({
                 {
                   color: theme.text,
                   backgroundColor: theme.background,
-                  borderColor: theme.borderStrong,
+                  borderColor: fieldErrors.phone ? theme.danger : theme.borderStrong,
                 },
               ]}
             />
+            {!!fieldErrors.phone && (
+              <ThemedText style={[styles.errorText, { color: theme.danger }]}>
+                {fieldErrors.phone}
+              </ThemedText>
+            )}
           </View>
 
           <View style={styles.fieldGroup}>

@@ -80,7 +80,7 @@ export function CreateSupportTicketPage() {
   const messageRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const currentOrders =
-    user && ordersState?.user === user && ordersState.api === api ? ordersState : undefined;
+    user && ordersState?.user?.sub === user.sub ? ordersState : undefined;
   const orders = currentOrders?.orders ?? [];
   const loadingOrders = !!user && !currentOrders;
 

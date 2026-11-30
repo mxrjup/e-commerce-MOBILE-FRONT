@@ -40,7 +40,7 @@ export function NotificationsPage() {
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
 
-  const current = user && result?.user === user && result.api === api ? result : undefined;
+  const current = user && result?.user?.sub === user.sub ? result : undefined;
   const allNotifications = current?.notifications ?? [];
   const unreadCount = current?.unreadCount ?? 0;
   const loadError = current?.error ?? '';
