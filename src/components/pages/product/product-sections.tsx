@@ -36,6 +36,8 @@ export function ProductReviews({ slug }: { slug: string }) {
   const theme = useTheme();
   const [request, setRequest] = useState({ page: 0 });
   const [state, setState] = useState<{ request: typeof request; data?: ProductReviewPage; error?: string }>();
+  // Les avis prennent de la place : masqués par défaut, la note moyenne reste visible.
+  const [showReviews, setShowReviews] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -66,18 +68,21 @@ export function ProductReviews({ slug }: { slug: string }) {
       </View>}
       <ThemedText themeColor="textSecondary">{data.totalReviews} avis</ThemedText>
       {data.totalReviews === 0 && <ThemedText>Aucun avis pour ce produit.</ThemedText>}
-      {data.reviews.map(review => <View key={review.id} style={[styles.review, { borderColor: theme.border }]}>
+      {data.totalReviews > 0 && <Choice
+        label={showReviews ? 'Masquer les avis' : `Afficher les avis (${data.totalReviews})`}
+        onPress={() => setShowReviews(shown => !shown)} />}
+      {showReviews && data.reviews.map(review => <View key={review.id} style={[styles.review, { borderColor: theme.border }]}>
         <View style={styles.row}>
           <Stars rating={review.rating} />
           <ThemedText themeColor="textSecondary">{dateFormat.format(new Date(review.createdAt))}</ThemedText>
         </View>
         {review.comment && <ThemedText>{review.comment}</ThemedText>}
       </View>)}
-      <View style={styles.row}>
+      {showReviews && <View style={styles.row}>
         {data.page > 0 && <Choice label="Avis précédents" onPress={() => setRequest({ page: data.page - 1 })} />}
         {data.hasNext && <Choice label="Avis suivants" onPress={() => setRequest({ page: data.page + 1 })} />}
         <Choice label="Actualiser les avis" onPress={() => setRequest({ page: 0 })} />
-      </View>
+      </View>}
     </>}
     {user ? <ReviewForm key={`${user.sub}-${slug}`} loadMine={() => api.mine(slug)} onSave={async review => {
       const saved = await api.save(slug, review);
