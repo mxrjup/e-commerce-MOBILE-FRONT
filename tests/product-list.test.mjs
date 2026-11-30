@@ -60,3 +60,15 @@ test('HTTP failure can be retried and cancellation propagates', async t => {
   controller.abort();
   await assert.rejects(api.products({}, 0, controller.signal), { name: 'AbortError' });
 });
+
+test('a card shows its rating only when it has reviews, and older API answers stay valid', async () => {
+  const { cardRating, isProductCard } = await import('../src/services/product-list.ts');
+  assert.deepEqual(cardRating({ averageRating: 4.25, reviewCount: 4 }), { text: '★ 4,3 (4 avis)', label: 'Noté 4,3 sur 5, 4 avis' });
+  assert.equal(cardRating({ averageRating: null, reviewCount: 0 }), null);
+  assert.equal(cardRating({}), null);
+  const card = { id: 1, slug: 'g502', title: 'G502', brand: { name: 'Logitech', slug: 'logitech' }, category: { name: 'Souris', slug: 'souris' },
+    priceInclTax: 70, regularPriceInclTax: null, imageUrl: null, available: true, variantCount: 1 };
+  assert.equal(isProductCard(card), true);
+  assert.equal(isProductCard({ ...card, averageRating: 4.5, reviewCount: 2 }), true);
+  assert.equal(isProductCard({ ...card, averageRating: 9, reviewCount: 2 }), false);
+});
