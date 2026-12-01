@@ -1,8 +1,9 @@
+/** Only Stripe's own checkout page, over HTTPS (audit A-23: any host, even http:, was accepted). */
 export function isSafeStripeCheckoutUrl(value: unknown): value is string {
   if (typeof value !== 'string' || !value.trim()) return false;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' || url.protocol === 'http:';
+    return url.protocol === 'https:' && url.hostname === 'checkout.stripe.com';
   } catch {
     return false;
   }

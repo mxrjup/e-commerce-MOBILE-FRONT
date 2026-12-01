@@ -10,7 +10,10 @@ import {
 
 test('only HTTP and HTTPS Stripe checkout URLs are accepted', () => {
   assert.equal(isSafeStripeCheckoutUrl('https://checkout.stripe.com/c/pay/test'), true);
-  assert.equal(isSafeStripeCheckoutUrl('http://localhost/checkout'), true);
+  assert.equal(isSafeStripeCheckoutUrl('http://localhost/checkout'), false);
+  assert.equal(isSafeStripeCheckoutUrl('http://checkout.stripe.com/c/pay/test'), false);
+  assert.equal(isSafeStripeCheckoutUrl('https://checkout.stripe.com.evil.example/pay'), false);
+  assert.equal(isSafeStripeCheckoutUrl('https://evil.example/checkout.stripe.com'), false);
   assert.equal(isSafeStripeCheckoutUrl('javascript:alert(1)'), false);
   assert.equal(isSafeStripeCheckoutUrl('ecommerce://checkout-success'), false);
   assert.equal(isSafeStripeCheckoutUrl(undefined), false);
