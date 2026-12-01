@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { LogWordmark } from '@/components/shared/brand/log-wordmark';
-import { Icon } from '@/components/shared/ui/icon';
+import { Icon, type IconName } from '@/components/shared/ui/icon';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ControlSize, Fonts, Gutter } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -30,7 +30,7 @@ export function AppHeader({ back = false, backLabel = 'Retour', onBack, cartCoun
   </View>;
 }
 
-export function IconButton({ icon, label, onPress }: { icon: 'back' | 'share' | 'heart' | 'close' | 'search'; label: string; onPress: () => void }) {
+export function IconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   const theme = useTheme();
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
     style={({ pressed }) => [styles.icon, { opacity: pressed ? 0.6 : 1 }]}>

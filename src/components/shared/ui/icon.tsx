@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 export type IconName =
   | 'search' | 'bag' | 'grid' | 'home' | 'user' | 'back' | 'share' | 'heart' | 'sort' | 'minus' | 'plus'
   | 'check' | 'lock' | 'star' | 'pin' | 'truck' | 'bell' | 'chat' | 'chevron' | 'chevron-down' | 'box'
-  | 'clock' | 'receipt' | 'close' | 'trash' | 'arrow-up-left' | 'filter' | 'logout' | 'mail';
+  | 'clock' | 'receipt' | 'close' | 'trash' | 'arrow-up-left' | 'filter' | 'logout' | 'mail' | 'refresh' | 'edit';
 
 const paths: Record<IconName, ReactNode> = {
   search: <><Circle cx="11" cy="11" r="6.5" /><Path d="m16 16 4.5 4.5" /></>,
@@ -36,6 +36,8 @@ const paths: Record<IconName, ReactNode> = {
   'arrow-up-left': <Path d="M17 17 7 7M7 15V7h8" />,
   filter: <Path d="M4 6h16M7 12h10M10 18h4" />,
   mail: <><Rect x="3.5" y="5.5" width="17" height="13" rx="2" /><Path d="m4 7 8 6 8-6" /></>,
+  refresh: <><Path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" /><Path d="M19.5 4.5v4.5H15" /></>,
+  edit: <><Path d="M5 19h4L19 9l-4-4L5 15z" /><Path d="M13.5 6.5l4 4" /></>,
   logout: <><Path d="M10 5H5v14h5" /><Path d="M14 8l4 4-4 4M18 12H9" /></>,
 };
 

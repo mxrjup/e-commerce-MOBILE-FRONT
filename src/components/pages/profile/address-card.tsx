@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/shared/ui/themed-text';
-import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { LoginTypography, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { Address } from '@/services/user-profile-api';
 
@@ -25,14 +25,14 @@ export function AddressCard({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
+    <View style={[styles.card, { borderBottomColor: theme.border }]}>
       <View style={styles.header}>
         <ThemedText style={LoginTypography.label} themeColor="textMuted">
           {address.label || 'Adresse enregistrée'}
         </ThemedText>
         {address.isDefault && (
-          <View style={[styles.badge, { backgroundColor: theme.okSoft }]}>
-            <ThemedText style={[styles.badgeText, { color: theme.ok }]}>
+          <View style={[styles.badge, { backgroundColor: theme.backgroundSelected }]}>
+            <ThemedText style={[styles.badgeText, { color: theme.accent }]}>
               Adresse par défaut
             </ThemedText>
           </View>
@@ -151,71 +151,17 @@ export function AddressCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.small,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-    flexWrap: 'wrap',
-  },
-  badge: {
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.small,
-    paddingVertical: 5,
-  },
-  badgeText: {
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '600',
-  },
-  body: {
-    gap: Spacing.half,
-  },
-  recipient: {
-    fontSize: 15,
-    fontWeight: '600',
-    lineHeight: 22,
-  },
-  confirmBox: {
-    borderRadius: Radius.panel,
-    padding: Spacing.small,
-    gap: Spacing.small,
-    marginTop: Spacing.one,
-  },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-    paddingTop: Spacing.one,
-  },
-  secondaryButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dangerButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  pressed: {
-    opacity: 0.78,
-  },
+  card: { borderBottomWidth: 1, paddingVertical: 14, gap: Spacing.two },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, flexWrap: 'wrap' },
+  badge: { borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3 },
+  badgeText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  body: { gap: 0 },
+  recipient: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  confirmBox: { borderRadius: Radius.panel, padding: 14, gap: Spacing.two },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: 2 },
+  secondaryButton: { minHeight: 40, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  // Destructive: outlined in red and set apart from the others.
+  dangerButton: { minHeight: 40, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', marginLeft: 'auto' },
+  buttonText: { fontSize: 14, fontWeight: '600', lineHeight: 20 },
+  pressed: { opacity: 0.7 },
 });

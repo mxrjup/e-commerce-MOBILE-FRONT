@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CatalogAlertCard } from '@/components/pages/notifications/catalog-alert-card';
 import { AppHeader } from '@/components/shared/navigation/app-header';
+import { Button } from '@/components/shared/ui/button';
+import { Chip } from '@/components/shared/ui/chip';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
-import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { Gutter, MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
@@ -128,290 +130,56 @@ export function CatalogAlertsPage() {
     }
   }
 
-  return (
-    <ThemedView style={styles.root}>
-      <SafeAreaView style={styles.root}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.root}
-        >
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <AppHeader back padded={false} />
+  return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
+      <AppHeader back backLabel="Retour au centre de notifications" onBack={() => router.canGoBack() ? router.back() : router.replace('/notifications')} />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={[styles.head, styles.gutter]}>
+          <ThemedText accessibilityRole="header" style={Type.title}>Produits suivis</ThemedText>
+          <ThemedText style={Type.body} themeColor="textSecondary">Vous êtes prévenu quand un produit baisse de prix ou revient en stock.</ThemedText>
+        </View>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Retour au centre de notifications"
-              onPress={() =>
-                router.canGoBack() ? router.back() : router.replace('/notifications')
-              }
-              style={({ pressed }) => [
-                styles.backButton,
-                { borderColor: theme.borderStrong },
-                pressed && styles.pressed,
-              ]}
-            >
-              <ThemedText style={styles.buttonText}>← Notifications</ThemedText>
-            </Pressable>
-
-            <View style={styles.pageHeader}>
-              <ThemedText accessibilityRole="header" style={LoginTypography.title}>
-                Alertes prix et stock
-              </ThemedText>
-              <ThemedText themeColor="textSecondary" style={LoginTypography.body}>
-                Soyez informé dès qu’un produit baisse sous votre prix cible ou revient en stock.
-              </ThemedText>
+        {!user && ready ? <View style={[styles.block, styles.gutter]}>
+          <ThemedText style={Type.body} themeColor="textSecondary">Connectez-vous pour gérer vos alertes de prix et de retour en stock.</ThemedText>
+          <Button label="Se connecter" onPress={() => router.navigate('/login')} />
+        </View> : loading || !ready ? <ThemedText style={[Type.body, styles.gutter]} themeColor="textSecondary">Chargement de vos alertes…</ThemedText>
+          : loadError ? <View style={[styles.block, styles.gutter]}>
+            <ThemedText style={Type.body} themeColor="danger">{loadError}</ThemedText>
+            <Button variant="secondary" label="Réessayer" onPress={retryLoad} />
+          </View> : <>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+              <Chip label={`Toutes (${allAlerts.length})`} selected={!activeOnly} onPress={() => setActiveOnly(false)} />
+              <Chip label={`Actives (${allAlerts.filter((item) => item.active).length})`} selected={activeOnly} onPress={() => setActiveOnly(true)} />
+            </ScrollView>
+            {!!actionSuccess && <View accessibilityLiveRegion="polite" style={[styles.banner, { backgroundColor: theme.okSoft }]}>
+              <ThemedText style={Type.small} themeColor="ok">{actionSuccess}</ThemedText>
+            </View>}
+            {!!actionError && <View accessibilityLiveRegion="polite" style={[styles.banner, { backgroundColor: theme.dangerSoft }]}>
+              <ThemedText style={Type.small} themeColor="danger">{actionError}</ThemedText>
+            </View>}
+            {visibleAlerts.length === 0
+              ? <ThemedText style={[Type.body, styles.gutter]} themeColor="textSecondary">{activeOnly ? 'Aucune alerte active pour le moment.' : 'Vous ne suivez aucun produit pour le moment.'}</ThemedText>
+              : <View style={[styles.list, { borderTopColor: theme.border }]}>
+                {visibleAlerts.map((alert) => <CatalogAlertCard key={alert.id} alert={alert} busy={busy} onUpdate={handleUpdate} onDelete={handleDelete} />)}
+              </View>}
+            {/* Une alerte se cree depuis la fiche du produit, qui connait sa variante, son nom et sa TVA. */}
+            <View style={[styles.block, styles.gutter]}>
+              <ThemedText style={Type.small} themeColor="textMuted">Pour suivre un autre produit, touchez « Être averti » sur sa fiche.</ThemedText>
+              <Button variant="secondary" label="Voir le catalogue" onPress={() => router.navigate('/catalog')} />
             </View>
-
-            {!user && ready ? (
-              <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <ThemedText style={LoginTypography.body}>
-                  Connectez-vous pour gérer vos alertes de prix et de retour en stock.
-                </ThemedText>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => router.navigate('/login')}
-                  style={({ pressed }) => [
-                    styles.primaryButton,
-                    { backgroundColor: theme.accent },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText style={[LoginTypography.button, { color: theme.onAccent }]}>
-                    Se connecter
-                  </ThemedText>
-                </Pressable>
-              </View>
-            ) : loading || !ready ? (
-              <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <ThemedText style={LoginTypography.body}>Chargement de vos alertes…</ThemedText>
-              </View>
-            ) : loadError ? (
-              <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <ThemedText style={[LoginTypography.body, { color: theme.danger }]}>{loadError}</ThemedText>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={retryLoad}
-                  style={({ pressed }) => [
-                    styles.secondaryButton,
-                    { backgroundColor: theme.background, borderColor: theme.borderStrong },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText style={styles.buttonText}>Réessayer</ThemedText>
-                </Pressable>
-              </View>
-            ) : (
-              <>
-                <View style={styles.toolbar}>
-                  <View style={styles.filters}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: !activeOnly }}
-                      onPress={() => setActiveOnly(false)}
-                      style={({ pressed }) => [
-                        styles.filterChip,
-                        {
-                          backgroundColor: !activeOnly ? theme.accent : theme.background,
-                          borderColor: !activeOnly ? theme.accent : theme.borderStrong,
-                        },
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <ThemedText
-                        style={[
-                          styles.chipText,
-                          { color: !activeOnly ? theme.onAccent : theme.text },
-                        ]}
-                      >
-                        {`Toutes (${allAlerts.length})`}
-                      </ThemedText>
-                    </Pressable>
-
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: activeOnly }}
-                      onPress={() => setActiveOnly(true)}
-                      style={({ pressed }) => [
-                        styles.filterChip,
-                        {
-                          backgroundColor: activeOnly ? theme.accent : theme.background,
-                          borderColor: activeOnly ? theme.accent : theme.borderStrong,
-                        },
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <ThemedText
-                        style={[
-                          styles.chipText,
-                          { color: activeOnly ? theme.onAccent : theme.text },
-                        ]}
-                      >
-                        {`Actives (${allAlerts.filter((item) => item.active).length})`}
-                      </ThemedText>
-                    </Pressable>
-                  </View>
-
-                </View>
-
-                {/* Une alerte se cree depuis la fiche du produit, qui connait sa variante, son nom et sa TVA. */}
-                <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                  <ThemedText style={LoginTypography.body} themeColor="textSecondary">
-                    Créez une alerte depuis la fiche d’un produit.
-                  </ThemedText>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => router.navigate('/catalog')}
-                    style={({ pressed }) => [
-                      styles.primaryCompactButton,
-                      { backgroundColor: theme.accent },
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <ThemedText style={[styles.buttonText, { color: theme.onAccent }]}>
-                      Voir le catalogue
-                    </ThemedText>
-                  </Pressable>
-                </View>
-
-                {!!actionSuccess && (
-                  <View
-                    accessibilityLiveRegion="polite"
-                    style={[styles.banner, { backgroundColor: theme.okSoft }]}
-                  >
-                    <ThemedText style={[LoginTypography.body, { color: theme.ok }]}>
-                      {actionSuccess}
-                    </ThemedText>
-                  </View>
-                )}
-
-                {!!actionError && (
-                  <View
-                    accessibilityLiveRegion="polite"
-                    style={[styles.banner, { backgroundColor: theme.dangerSoft }]}
-                  >
-                    <ThemedText style={[LoginTypography.body, { color: theme.danger }]}>
-                      {actionError}
-                    </ThemedText>
-                  </View>
-                )}
-
-                {visibleAlerts.length === 0 ? (
-                  <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                    <ThemedText style={LoginTypography.body} themeColor="textSecondary">
-                      {activeOnly
-                        ? 'Aucune alerte active pour le moment.'
-                        : 'Vous n’avez configuré aucune alerte prix ou retour en stock.'}
-                    </ThemedText>
-                  </View>
-                ) : (
-                  visibleAlerts.map((alert) => (
-                    <CatalogAlertCard
-                      key={alert.id}
-                      alert={alert}
-                      busy={busy}
-                      onUpdate={handleUpdate}
-                      onDelete={handleDelete}
-                    />
-                  ))
-                )}
-              </>
-            )}
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </ThemedView>
-  );
+          </>}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  </SafeAreaView></ThemedView>;
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  content: {
-    padding: Spacing.three,
-    gap: Spacing.four,
-    maxWidth: 800,
-    width: '100%',
-    alignSelf: 'center',
-    paddingBottom: Spacing.five,
-  },
-  backButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-  },
-  pageHeader: {
-    gap: Spacing.two,
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.three,
-  },
-  toolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.small,
-    flexWrap: 'wrap',
-  },
-  filters: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    flexWrap: 'wrap',
-  },
-  filterChip: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  banner: {
-    borderRadius: Radius.panel,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.small,
-  },
-  primaryButton: {
-    minHeight: ControlSize.primary,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryCompactButton: {
-    minHeight: ControlSize.input,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  pressed: {
-    opacity: 0.78,
-  },
+  root: { flex: 1 },
+  content: { gap: Spacing.three, paddingBottom: Spacing.five, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' },
+  gutter: { paddingHorizontal: Gutter },
+  head: { gap: Spacing.one },
+  block: { gap: Spacing.small },
+  filters: { gap: 8, paddingHorizontal: Gutter },
+  banner: { borderRadius: Radius.control, padding: 12, marginHorizontal: Gutter },
+  list: { borderTopWidth: 1 },
 });

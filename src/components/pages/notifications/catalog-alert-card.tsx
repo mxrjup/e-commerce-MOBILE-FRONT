@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { productHref } from '@/components/pages/product/product-logic';
 import { ThemedText } from '@/components/shared/ui/themed-text';
-import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { ControlSize, Gutter, LoginTypography, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   alertTargetExclTax,
@@ -82,21 +82,21 @@ export function CatalogAlertCard({
     : '';
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
+    <View style={[styles.card, { borderBottomColor: theme.border }]}>
       <View style={styles.topRow}>
         <ThemedText style={LoginTypography.label} themeColor="textMuted">
           {getCatalogAlertTypeLabel(alert.alertType)}
         </ThemedText>
 
         {alert.active ? (
-          <View style={[styles.badge, { backgroundColor: theme.okSoft }]}>
-            <ThemedText style={[styles.badgeText, { color: theme.ok }]}>Active</ThemedText>
+          <View style={[styles.badge, { backgroundColor: theme.backgroundSelected }]}>
+            <ThemedText style={[styles.badgeText, { color: theme.accent }]}>Active</ThemedText>
           </View>
         ) : (
           <View
             style={[
               styles.badge,
-              { backgroundColor: theme.backgroundElement, borderColor: theme.border, borderWidth: 1 },
+              { backgroundColor: theme.backgroundElement },
             ]}
           >
             <ThemedText style={styles.badgeText} themeColor="textSecondary">
@@ -115,7 +115,7 @@ export function CatalogAlertCard({
             style={({ pressed }) => pressed && styles.pressed}
           >
             <ThemedText style={styles.variantTitle}>{name}</ThemedText>
-            <ThemedText style={styles.metaText} themeColor="accent">Voir le produit →</ThemedText>
+            <ThemedText style={[styles.metaText, styles.link]} themeColor="accent">Voir le produit</ThemedText>
           </Pressable>
         ) : (
           <ThemedText style={styles.variantTitle}>
@@ -125,7 +125,7 @@ export function CatalogAlertCard({
         )}
 
         {alert.alertType === 'PRICE_DROP' && (
-          <ThemedText style={LoginTypography.lead}>
+          <ThemedText style={styles.target}>
             {alert.targetPriceExclTax !== null ? `Seuil cible : ${formatAlertTarget(alert)}` : 'Toute baisse de prix'}
           </ThemedText>
         )}
@@ -139,7 +139,7 @@ export function CatalogAlertCard({
       </View>
 
       {editingPrice && alert.alertType === 'PRICE_DROP' && (
-        <View style={[styles.inlineEditor, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+        <View style={[styles.inlineEditor, { backgroundColor: theme.backgroundElement }]}>
           <ThemedText style={LoginTypography.label} themeColor="textMuted">
             {`Nouveau prix cible ${inclTax ? 'TTC' : 'HT'} (€) *`}
           </ThemedText>
@@ -309,98 +309,23 @@ export function CatalogAlertCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.small,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-    flexWrap: 'wrap',
-  },
-  badge: {
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.small,
-    paddingVertical: 5,
-  },
-  badgeText: {
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '600',
-  },
-  details: {
-    gap: Spacing.one,
-  },
-  variantTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    lineHeight: 22,
-  },
-  metaText: {
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  inlineEditor: {
-    borderWidth: 1,
-    borderRadius: Radius.panel,
-    padding: Spacing.small,
-    gap: Spacing.small,
-  },
-  input: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.small,
-    ...LoginTypography.body,
-  },
-  errorText: {
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  confirmBox: {
-    borderRadius: Radius.panel,
-    padding: Spacing.small,
-    gap: Spacing.small,
-  },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-    paddingTop: Spacing.one,
-  },
-  primaryCompactButton: {
-    minHeight: ControlSize.input,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dangerButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  pressed: {
-    opacity: 0.78,
-  },
+  card: { borderBottomWidth: 1, paddingHorizontal: Gutter, paddingVertical: 14, gap: Spacing.two },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, flexWrap: 'wrap' },
+  badge: { borderRadius: 10, paddingHorizontal: 9, paddingVertical: 3 },
+  badgeText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
+  details: { gap: 4 },
+  variantTitle: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
+  link: { fontWeight: '600' },
+  target: { fontFamily: Type.money.fontFamily, fontSize: 14, lineHeight: 20 },
+  metaText: { fontSize: 13, lineHeight: 18 },
+  inlineEditor: { borderRadius: Radius.panel, padding: 14, gap: Spacing.two },
+  input: { minHeight: ControlSize.input, borderWidth: 1, borderRadius: Radius.control, paddingHorizontal: 14, ...Type.body },
+  errorText: { fontSize: 13, lineHeight: 20 },
+  confirmBox: { borderRadius: Radius.panel, padding: 14, gap: Spacing.two },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  primaryCompactButton: { minHeight: 40, borderRadius: Radius.pill, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  secondaryButton: { minHeight: 40, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  dangerButton: { minHeight: 40, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontSize: 14, fontWeight: '600', lineHeight: 20 },
+  pressed: { opacity: 0.7 },
 });

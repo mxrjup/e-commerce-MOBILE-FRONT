@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SupportTicketCard } from '@/components/pages/support/support-ticket-card';
 import { AppHeader } from '@/components/shared/navigation/app-header';
+import { Button } from '@/components/shared/ui/button';
+import { Chip } from '@/components/shared/ui/chip';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
-import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { Gutter, MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
@@ -79,253 +81,47 @@ export function SupportPage() {
     setReloadKey((value) => value + 1);
   }
 
-  return (
-    <ThemedView style={styles.root}>
-      <SafeAreaView style={styles.root}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <AppHeader back padded={false} />
+  const filters: [TicketFilter, string][] = [['ALL', `Tous (${allTickets.length})`], ['ACTIVE', `En cours (${activeCount})`], ['CLOSED', `Résolus / fermés (${closedCount})`]];
 
-          <View style={styles.pageHeader}>
-            <ThemedText accessibilityRole="header" style={LoginTypography.title}>
-              Service après-vente
-            </ThemedText>
-            <ThemedText themeColor="textSecondary" style={LoginTypography.body}>
-              Ouvrez une demande d’assistance liée à une commande et échangez avec notre équipe.
-            </ThemedText>
+  return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
+    <AppHeader back />
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View style={[styles.head, styles.gutter]}>
+        <ThemedText accessibilityRole="header" style={Type.title}>Service après-vente</ThemedText>
+        <ThemedText style={Type.body} themeColor="textSecondary">Une question sur une commande ? Ouvrez une demande et échangez avec notre équipe.</ThemedText>
+      </View>
+
+      {!user && ready ? <View style={[styles.block, styles.gutter]}>
+        <ThemedText style={Type.body} themeColor="textSecondary">Connectez-vous pour consulter vos tickets SAV et contacter le support.</ThemedText>
+        <Button label="Se connecter" onPress={() => router.navigate('/login')} />
+      </View> : loading || !ready ? <ThemedText style={[Type.body, styles.gutter]} themeColor="textSecondary">Chargement de vos tickets SAV…</ThemedText>
+        : loadError ? <View style={[styles.block, styles.gutter]}>
+          <ThemedText style={Type.body} themeColor="danger">{loadError}</ThemedText>
+          <Button variant="secondary" label="Réessayer" onPress={retryLoad} />
+        </View> : <>
+          <View style={styles.gutter}>
+            <Button label="Nouveau ticket" icon="plus" accessibilityLabel="Créer un nouveau ticket SAV" onPress={() => router.navigate('/support/new')} />
           </View>
-
-          {!user && ready ? (
-            <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-              <ThemedText style={LoginTypography.body}>
-                Connectez-vous pour consulter vos tickets SAV et contacter le support.
-              </ThemedText>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.navigate('/login')}
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  { backgroundColor: theme.accent },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <ThemedText style={[LoginTypography.button, { color: theme.onAccent }]}>
-                  Se connecter
-                </ThemedText>
-              </Pressable>
-            </View>
-          ) : loading || !ready ? (
-            <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-              <ThemedText style={LoginTypography.body}>Chargement de vos tickets SAV…</ThemedText>
-            </View>
-          ) : loadError ? (
-            <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-              <ThemedText style={[LoginTypography.body, { color: theme.danger }]}>{loadError}</ThemedText>
-              <Pressable
-                accessibilityRole="button"
-                onPress={retryLoad}
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  { backgroundColor: theme.background, borderColor: theme.borderStrong },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <ThemedText style={styles.buttonText}>Réessayer</ThemedText>
-              </Pressable>
-            </View>
-          ) : (
-            <>
-              <View style={[styles.ctaCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-                <View style={styles.ctaText}>
-                  <ThemedText style={LoginTypography.label} themeColor="textMuted">
-                    Besoin d’aide ?
-                  </ThemedText>
-                  <ThemedText style={LoginTypography.body}>
-                    Créez un ticket à partir d’une commande ou posez une question à un conseiller.
-                  </ThemedText>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Créer un nouveau ticket SAV"
-                  onPress={() => router.navigate('/support/new')}
-                  style={({ pressed }) => [
-                    styles.primaryCompactButton,
-                    { backgroundColor: theme.accent },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText style={[styles.buttonText, { color: theme.onAccent }]}>
-                    Nouveau ticket
-                  </ThemedText>
-                </Pressable>
-              </View>
-
-              <View style={styles.filters}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: filter === 'ALL' }}
-                  onPress={() => setFilter('ALL')}
-                  style={({ pressed }) => [
-                    styles.filterChip,
-                    {
-                      backgroundColor: filter === 'ALL' ? theme.accent : theme.background,
-                      borderColor: filter === 'ALL' ? theme.accent : theme.borderStrong,
-                    },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText
-                    style={[styles.chipText, { color: filter === 'ALL' ? theme.onAccent : theme.text }]}
-                  >
-                    {`Tous (${allTickets.length})`}
-                  </ThemedText>
-                </Pressable>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: filter === 'ACTIVE' }}
-                  onPress={() => setFilter('ACTIVE')}
-                  style={({ pressed }) => [
-                    styles.filterChip,
-                    {
-                      backgroundColor: filter === 'ACTIVE' ? theme.accent : theme.background,
-                      borderColor: filter === 'ACTIVE' ? theme.accent : theme.borderStrong,
-                    },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText
-                    style={[styles.chipText, { color: filter === 'ACTIVE' ? theme.onAccent : theme.text }]}
-                  >
-                    {`En cours (${activeCount})`}
-                  </ThemedText>
-                </Pressable>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: filter === 'CLOSED' }}
-                  onPress={() => setFilter('CLOSED')}
-                  style={({ pressed }) => [
-                    styles.filterChip,
-                    {
-                      backgroundColor: filter === 'CLOSED' ? theme.accent : theme.background,
-                      borderColor: filter === 'CLOSED' ? theme.accent : theme.borderStrong,
-                    },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText
-                    style={[styles.chipText, { color: filter === 'CLOSED' ? theme.onAccent : theme.text }]}
-                  >
-                    {`Résolus / fermés (${closedCount})`}
-                  </ThemedText>
-                </Pressable>
-              </View>
-
-              {visibleTickets.length === 0 ? (
-                <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                  <ThemedText style={LoginTypography.body} themeColor="textSecondary">
-                    {filter === 'ALL'
-                      ? 'Vous n’avez ouvert aucun ticket SAV pour le moment.'
-                      : 'Aucun ticket dans cette catégorie.'}
-                  </ThemedText>
-                </View>
-              ) : (
-                visibleTickets.map((ticket) => (
-                  <SupportTicketCard
-                    key={ticket.id}
-                    ticket={ticket}
-                    onPress={(ticketId) =>
-                      router.navigate({ pathname: '/support/[id]', params: { id: String(ticketId) } })
-                    }
-                  />
-                ))
-              )}
-            </>
-          )}
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
-  );
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+            {filters.map(([value, label]) => <Chip key={value} label={label} selected={filter === value} onPress={() => setFilter(value)} />)}
+          </ScrollView>
+          {visibleTickets.length === 0
+            ? <ThemedText style={[Type.body, styles.gutter]} themeColor="textSecondary">{filter === 'ALL' ? 'Vous n’avez ouvert aucun ticket SAV pour le moment.' : 'Aucun ticket dans cette catégorie.'}</ThemedText>
+            : <View style={[styles.list, { borderTopColor: theme.border }]}>
+              {visibleTickets.map((ticket) => <SupportTicketCard key={ticket.id} ticket={ticket}
+                onPress={(ticketId) => router.navigate({ pathname: '/support/[id]', params: { id: String(ticketId) } })} />)}
+            </View>}
+        </>}
+    </ScrollView>
+  </SafeAreaView></ThemedView>;
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  content: {
-    padding: Spacing.three,
-    gap: Spacing.four,
-    maxWidth: 800,
-    width: '100%',
-    alignSelf: 'center',
-    paddingBottom: Spacing.five,
-  },
-  pageHeader: {
-    gap: Spacing.two,
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.three,
-  },
-  ctaCard: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.small,
-  },
-  ctaText: {
-    gap: Spacing.one,
-  },
-  filters: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    flexWrap: 'wrap',
-  },
-  filterChip: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  primaryButton: {
-    minHeight: ControlSize.primary,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryCompactButton: {
-    minHeight: ControlSize.input,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-  },
-  secondaryButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  pressed: {
-    opacity: 0.78,
-  },
+  root: { flex: 1 },
+  content: { gap: Spacing.three, paddingBottom: Spacing.five, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' },
+  gutter: { paddingHorizontal: Gutter },
+  head: { gap: Spacing.one },
+  block: { gap: Spacing.small },
+  filters: { gap: 8, paddingHorizontal: Gutter },
+  list: { borderTopWidth: 1 },
 });

@@ -495,7 +495,7 @@ test('the alerts screen has no variant id form, and points to the product pages 
   const api = { get: async () => [] };
   const page = screen({}, {}, { file: 'src/components/pages/notifications/catalog-alerts-page.tsx', name: 'CatalogAlertsPage', props: {} },
     { api, user, initialState: { user, api, alerts: [alertOf({})], error: '' } });
-  assert.match(page.html, /Créez une alerte depuis la fiche d’un produit\./);
+  assert.match(page.html, /touchez « Être averti » sur sa fiche/);
   assert.doesNotMatch(page.html, /Nouvelle alerte|Identifiant de variante|identifiant/i);
   page.press('Voir le catalogue');
   assert.deepEqual(page.navigation, [['navigate', '/catalog']]);

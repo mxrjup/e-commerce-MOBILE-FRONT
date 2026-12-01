@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -12,10 +11,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TicketStatusBadge } from '@/components/pages/support/ticket-status-badge';
-import { AppHeader } from '@/components/shared/navigation/app-header';
+import { AppHeader, IconButton } from '@/components/shared/navigation/app-header';
+import { Button } from '@/components/shared/ui/button';
+import { ListRow } from '@/components/shared/ui/list-row';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
-import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { Gutter, MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
@@ -130,430 +131,98 @@ export function SupportTicketDetailPage() {
     }
   }
 
-  return (
-    <ThemedView style={styles.root}>
-      <SafeAreaView style={styles.root}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.root}
-        >
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <AppHeader back padded={false} />
+  const stamp = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
 
-            <View style={styles.navRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Retour aux tickets SAV"
-                onPress={() => (router.canGoBack() ? router.back() : router.replace('/support'))}
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  { borderColor: theme.borderStrong },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <ThemedText style={styles.buttonText}>← Tickets SAV</ThemedText>
-              </Pressable>
-
-              {!!ticket && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Actualiser la conversation"
-                  onPress={retryLoad}
-                  style={({ pressed }) => [
-                    styles.secondaryButton,
-                    { borderColor: theme.borderStrong },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText style={styles.buttonText}>Actualiser</ThemedText>
-                </Pressable>
-              )}
+  return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
+      <AppHeader back backLabel="Retour aux tickets SAV" onBack={() => (router.canGoBack() ? router.back() : router.replace('/support'))}
+        right={ticket ? <IconButton icon="refresh" label="Actualiser la conversation" onPress={retryLoad} /> : undefined} />
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {!user && ready ? <View style={styles.block}>
+          <ThemedText style={Type.body} themeColor="textSecondary">Connectez-vous pour accéder à ce ticket SAV.</ThemedText>
+          <Button label="Se connecter" onPress={() => router.navigate('/login')} />
+        </View> : !ticketId ? <View style={styles.block}>
+          <ThemedText accessibilityRole="header" style={Type.title}>Ticket introuvable</ThemedText>
+          <ThemedText style={Type.body} themeColor="textSecondary">L’identifiant du ticket demandé est invalide.</ThemedText>
+        </View> : loading || !ready ? <ThemedText style={Type.body} themeColor="textSecondary">Chargement du fil de discussion…</ThemedText>
+          : loadError || !ticket ? <View style={styles.block}>
+            <ThemedText style={Type.body} themeColor="danger">{loadError || 'Impossible de charger ce ticket.'}</ThemedText>
+            <Button variant="secondary" label="Réessayer" onPress={retryLoad} />
+          </View> : <>
+            <View style={styles.head}>
+              <ThemedText style={Type.label} themeColor="textMuted">{`Ticket n° ${ticket.id} · ${getTicketCategoryLabel(ticket.category)}`}</ThemedText>
+              <ThemedText accessibilityRole="header" style={styles.subject}>{ticket.subject}</ThemedText>
+              <View style={styles.metaRow}>
+                <TicketStatusBadge status={ticket.status} />
+                {!!ticket.createdAt && <ThemedText style={Type.caption} themeColor="textMuted">
+                  {`Ouvert le ${new Date(ticket.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`}
+                </ThemedText>}
+              </View>
             </View>
 
-            {!user && ready ? (
-              <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <ThemedText style={LoginTypography.body}>
-                  Connectez-vous pour accéder à ce ticket SAV.
-                </ThemedText>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => router.navigate('/login')}
-                  style={({ pressed }) => [
-                    styles.primaryButton,
-                    { backgroundColor: theme.accent },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText style={[LoginTypography.button, { color: theme.onAccent }]}>
-                    Se connecter
-                  </ThemedText>
-                </Pressable>
-              </View>
-            ) : !ticketId ? (
-              <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <ThemedText accessibilityRole="header" style={LoginTypography.title}>
-                  Ticket introuvable
-                </ThemedText>
-                <ThemedText style={LoginTypography.body} themeColor="textSecondary">
-                  L’identifiant du ticket demandé est invalide.
-                </ThemedText>
-              </View>
-            ) : loading || !ready ? (
-              <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <ThemedText style={LoginTypography.body}>Chargement du fil de discussion…</ThemedText>
-              </View>
-            ) : loadError || !ticket ? (
-              <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <ThemedText style={[LoginTypography.body, { color: theme.danger }]}>
-                  {loadError || 'Impossible de charger ce ticket.'}
-                </ThemedText>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={retryLoad}
-                  style={({ pressed }) => [
-                    styles.secondaryButton,
-                    { backgroundColor: theme.background, borderColor: theme.borderStrong },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText style={styles.buttonText}>Réessayer</ThemedText>
-                </Pressable>
-              </View>
-            ) : (
-              <>
-                <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                  <View style={styles.headerTop}>
-                    <ThemedText style={LoginTypography.label} themeColor="textMuted">
-                      {`Ticket #${ticket.id} · ${getTicketCategoryLabel(ticket.category)}`}
-                    </ThemedText>
-                    <TicketStatusBadge status={ticket.status} />
-                  </View>
+            {(ticket.orderNumber || ticket.orderId !== null) && <View style={[styles.order, { borderColor: theme.border }]}>
+              <ListRow icon="receipt" label={ticket.orderNumber ? `Commande ${ticket.orderNumber}` : `Commande n° ${ticket.orderId}`}
+                detail={ticket.orderId !== null ? 'Suivi' : undefined}
+                onPress={() => { if (ticket.orderId !== null) router.navigate({ pathname: '/orders/[id]', params: { id: String(ticket.orderId) } }); }} />
+            </View>}
 
-                  <ThemedText accessibilityRole="header" style={LoginTypography.title}>
-                    {ticket.subject}
-                  </ThemedText>
-
-                  {ticket.createdAt && (
-                    <ThemedText style={styles.metaText} themeColor="textSecondary">
-                      {`Ouvert le ${new Date(ticket.createdAt).toLocaleDateString('fr-FR', {
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                      })}`}
-                    </ThemedText>
-                  )}
-
-                  {(ticket.orderNumber || ticket.orderId !== null) && (
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={ticket.orderId === null}
-                      onPress={() => {
-                        if (ticket.orderId !== null) {
-                          router.navigate({
-                            pathname: '/orders/[id]',
-                            params: { id: String(ticket.orderId) },
-                          });
-                        }
-                      }}
-                      style={({ pressed }) => [
-                        styles.orderBanner,
-                        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-                        pressed && ticket.orderId !== null && styles.pressed,
-                      ]}
-                    >
-                      <ThemedText style={styles.orderBannerText}>
-                        {ticket.orderNumber
-                          ? `Commande ${ticket.orderNumber}`
-                          : `Commande #${ticket.orderId}`}
-                      </ThemedText>
-                      {ticket.orderId !== null && (
-                        <ThemedText style={styles.orderLinkText} themeColor="textSecondary">
-                          Voir le suivi →
-                        </ThemedText>
-                      )}
-                    </Pressable>
-                  )}
-                </View>
-
-                <View style={styles.threadSection}>
-                  <ThemedText style={LoginTypography.label} themeColor="textMuted">
-                    {`Fil de discussion (${ticket.messages.length})`}
-                  </ThemedText>
-
-                  {ticket.messages.length === 0 ? (
-                    <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                      <ThemedText style={LoginTypography.body} themeColor="textSecondary">
-                        Aucun message dans ce fil de discussion.
-                      </ThemedText>
+            <View style={styles.thread}>
+              <ThemedText style={Type.label} themeColor="textMuted">{`Fil de discussion · ${ticket.messages.length}`}</ThemedText>
+              {ticket.messages.length === 0 ? <ThemedText style={Type.body} themeColor="textSecondary">Aucun message dans ce fil de discussion.</ThemedText>
+                : ticket.messages.map((item) => {
+                  const isAgent = item.authorRole === 'AGENT';
+                  return <View key={item.id} style={[styles.bubble, isAgent ? styles.agent : styles.customer,
+                    { backgroundColor: isAgent ? theme.backgroundElement : theme.backgroundSelected }]}>
+                    <View style={styles.bubbleHead}>
+                      <ThemedText style={[Type.small, styles.author, !isAgent && { color: theme.accent }]}>{isAgent ? 'Conseiller SAV' : 'Vous'}</ThemedText>
+                      {!!stamp(item.createdAt) && <ThemedText style={[Type.mono, styles.time]} themeColor="textMuted">{stamp(item.createdAt)}</ThemedText>}
                     </View>
-                  ) : (
-                    ticket.messages.map((item) => {
-                      const isAgent = item.authorRole === 'AGENT';
-                      const timestamp = item.createdAt
-                        ? new Date(item.createdAt).toLocaleDateString('fr-FR', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })
-                        : '';
+                    <ThemedText style={Type.body}>{item.content}</ThemedText>
+                  </View>;
+                })}
+            </View>
 
-                      return (
-                        <View
-                          key={item.id}
-                          style={[
-                            styles.messageBubble,
-                            isAgent ? styles.agentBubble : styles.customerBubble,
-                            {
-                              backgroundColor: isAgent
-                                ? theme.backgroundElement
-                                : theme.backgroundSelected,
-                              borderColor: isAgent ? theme.border : theme.borderStrong,
-                            },
-                          ]}
-                        >
-                          <View style={styles.messageHeader}>
-                            <ThemedText style={styles.authorLabel}>
-                              {isAgent ? 'Conseiller SAV' : 'Vous'}
-                            </ThemedText>
-                            {!!timestamp && (
-                              <ThemedText style={styles.timestampText} themeColor="textMuted">
-                                {timestamp}
-                              </ThemedText>
-                            )}
-                          </View>
-                          <ThemedText style={LoginTypography.body}>{item.content}</ThemedText>
-                        </View>
-                      );
-                    })
-                  )}
-                </View>
-
-                {ticket.status === 'CLOSED' ? (
-                  <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-                    <ThemedText style={LoginTypography.body} themeColor="textSecondary">
-                      Ce ticket est fermé. Ouvrez une nouvelle demande si vous avez besoin d’aide supplémentaire.
-                    </ThemedText>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() =>
-                        router.navigate({
-                          pathname: '/support/new',
-                          params:
-                            ticket.orderId !== null && ticket.orderNumber
-                              ? {
-                                  orderId: String(ticket.orderId),
-                                  orderNumber: ticket.orderNumber,
-                                }
-                              : undefined,
-                        })
-                      }
-                      style={({ pressed }) => [
-                        styles.secondaryButton,
-                        { backgroundColor: theme.background, borderColor: theme.borderStrong },
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <ThemedText style={styles.buttonText}>Ouvrir un nouveau ticket</ThemedText>
-                    </Pressable>
-                  </View>
-                ) : (
-                  <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.borderStrong }]}>
-                    <ThemedText style={LoginTypography.label} themeColor="textMuted">
-                      Ajouter une réponse
-                    </ThemedText>
-
-                    {!!sendError && (
-                      <View
-                        accessibilityLiveRegion="polite"
-                        style={[styles.errorBanner, { backgroundColor: theme.dangerSoft }]}
-                      >
-                        <ThemedText style={[LoginTypography.body, { color: theme.danger }]}>
-                          {sendError}
-                        </ThemedText>
-                      </View>
-                    )}
-
-                    <TextInput
-                      ref={replyInputRef}
-                      value={replyContent}
-                      onChangeText={(value) => {
-                        setReplyContent(value);
-                        if (replyError) setReplyError(undefined);
-                      }}
-                      accessibilityLabel="Votre réponse au service après-vente"
-                      multiline
-                      maxLength={5000}
-                      textAlignVertical="top"
-                      editable={!sending}
-                      style={[
-                        styles.textarea,
-                        {
-                          color: theme.text,
-                          backgroundColor: theme.background,
-                          borderColor: replyError ? theme.danger : theme.borderStrong,
-                        },
-                      ]}
-                    />
-                    {!!replyError && (
-                      <ThemedText style={[styles.errorText, { color: theme.danger }]}>
-                        {replyError}
-                      </ThemedText>
-                    )}
-
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Envoyer la réponse"
-                      accessibilityState={{ disabled: sending, busy: sending }}
-                      disabled={sending}
-                      onPress={() => void handleSendReply()}
-                      style={({ pressed }) => [
-                        styles.primaryButton,
-                        { backgroundColor: theme.accent },
-                        (pressed || sending) && styles.pressed,
-                      ]}
-                    >
-                      <ThemedText style={[LoginTypography.button, { color: theme.onAccent }]}>
-                        {sending ? 'Envoi…' : 'Envoyer la réponse'}
-                      </ThemedText>
-                    </Pressable>
-                  </View>
-                )}
-              </>
-            )}
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </ThemedView>
-  );
+            {ticket.status === 'CLOSED' ? <View style={[styles.closed, { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText style={Type.body} themeColor="textSecondary">Ce ticket est fermé. Ouvrez une nouvelle demande si vous avez besoin d’aide supplémentaire.</ThemedText>
+              <Button variant="secondary" label="Ouvrir un nouveau ticket" onPress={() => router.navigate({
+                pathname: '/support/new',
+                params: ticket.orderId !== null && ticket.orderNumber ? { orderId: String(ticket.orderId), orderNumber: ticket.orderNumber } : undefined,
+              })} />
+            </View> : <View style={styles.block}>
+              <ThemedText style={Type.label} themeColor="textMuted">Ajouter une réponse</ThemedText>
+              {!!sendError && <View accessibilityLiveRegion="polite" style={[styles.error, { backgroundColor: theme.dangerSoft }]}>
+                <ThemedText style={Type.small} themeColor="danger">{sendError}</ThemedText>
+              </View>}
+              <TextInput ref={replyInputRef} value={replyContent}
+                onChangeText={(value) => { setReplyContent(value); if (replyError) setReplyError(undefined); }}
+                accessibilityLabel="Votre réponse au service après-vente" placeholder="Votre message…" placeholderTextColor={theme.textMuted}
+                multiline maxLength={5000} textAlignVertical="top" editable={!sending}
+                style={[Type.body, styles.textarea, { color: theme.text, borderColor: replyError ? theme.danger : theme.borderStrong }]} />
+              {!!replyError && <ThemedText style={Type.small} themeColor="danger">{replyError}</ThemedText>}
+              <Button label={sending ? 'Envoi…' : 'Envoyer la réponse'} accessibilityLabel="Envoyer la réponse" busy={sending} onPress={() => void handleSendReply()} />
+            </View>}
+          </>}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  </SafeAreaView></ThemedView>;
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  content: {
-    padding: Spacing.three,
-    gap: Spacing.four,
-    maxWidth: 800,
-    width: '100%',
-    alignSelf: 'center',
-    paddingBottom: Spacing.five,
-  },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-    flexWrap: 'wrap',
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.three,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-    flexWrap: 'wrap',
-  },
-  metaText: {
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  orderBanner: {
-    borderWidth: 1,
-    borderRadius: Radius.panel,
-    padding: Spacing.small,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-  },
-  orderBannerText: {
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  orderLinkText: {
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  threadSection: {
-    gap: Spacing.small,
-  },
-  messageBubble: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.one,
-    maxWidth: '92%',
-  },
-  customerBubble: {
-    alignSelf: 'flex-end',
-  },
-  agentBubble: {
-    alignSelf: 'flex-start',
-  },
-  messageHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-    flexWrap: 'wrap',
-  },
-  authorLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  timestampText: {
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  errorBanner: {
-    borderRadius: Radius.panel,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.small,
-  },
-  textarea: {
-    minHeight: 104,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.small,
-    paddingVertical: Spacing.small,
-    ...LoginTypography.body,
-  },
-  errorText: {
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  primaryButton: {
-    minHeight: ControlSize.primary,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-  },
-  buttonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  pressed: {
-    opacity: 0.78,
-  },
+  root: { flex: 1 },
+  content: { paddingHorizontal: Gutter, gap: Spacing.four, paddingBottom: Spacing.five, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' },
+  block: { gap: Spacing.small },
+  head: { gap: 4 },
+  subject: { fontSize: 24, lineHeight: 29, fontWeight: '700', letterSpacing: -0.7 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 4 },
+  order: { borderTopWidth: 1 },
+  thread: { gap: Spacing.small },
+  bubble: { borderRadius: Radius.card, paddingHorizontal: 14, paddingVertical: 10, gap: 4, maxWidth: '88%' },
+  agent: { alignSelf: 'flex-start', borderTopLeftRadius: 4 },
+  customer: { alignSelf: 'flex-end', borderTopRightRadius: 4 },
+  bubbleHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  author: { fontWeight: '600' },
+  time: { fontSize: 11 },
+  closed: { borderRadius: Radius.panel, padding: 14, gap: Spacing.small },
+  error: { borderRadius: Radius.control, padding: 12 },
+  textarea: { minHeight: 104, borderWidth: 1, borderRadius: Radius.control, padding: 12 },
 });

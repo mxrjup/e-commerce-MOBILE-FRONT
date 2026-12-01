@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { productHref } from '@/components/pages/product/product-logic';
 import { ThemedText } from '@/components/shared/ui/themed-text';
-import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { Gutter, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   getNotificationTypeLabel,
@@ -32,182 +32,45 @@ export function NotificationItemCard({
       })
     : '';
 
-  return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.background,
-          borderColor: notification.read ? theme.border : theme.borderStrong,
-        },
-      ]}
-    >
-      <View style={styles.topRow}>
-        <View style={styles.badges}>
-          <View
-            style={[
-              styles.badge,
-              { backgroundColor: theme.backgroundElement, borderColor: theme.border, borderWidth: 1 },
-            ]}
-          >
-            <ThemedText style={styles.badgeText} themeColor="textSecondary">
-              {getNotificationTypeLabel(notification.type)}
-            </ThemedText>
-          </View>
-
-          {!notification.read && (
-            <View style={[styles.badge, { backgroundColor: theme.okSoft }]}>
-              <ThemedText style={[styles.badgeText, { color: theme.ok }]}>
-                Non lue
-              </ThemedText>
-            </View>
-          )}
-        </View>
-
-        {!!formattedDate && (
-          <ThemedText style={styles.dateText} themeColor="textMuted">
-            {formattedDate}
-          </ThemedText>
-        )}
+  return <View style={[styles.row, { borderBottomColor: theme.border }]}>
+    <View style={[styles.dot, { backgroundColor: notification.read ? 'transparent' : theme.accent }]} accessible={!notification.read} accessibilityLabel={notification.read ? undefined : 'Non lue'} />
+    <View style={styles.main}>
+      <View style={styles.top}>
+        <ThemedText style={Type.label} themeColor="textMuted">{getNotificationTypeLabel(notification.type)}</ThemedText>
+        {!!formattedDate && <ThemedText style={[Type.mono, styles.date]} themeColor="textMuted">{formattedDate}</ThemedText>}
       </View>
-
-      <View style={styles.body}>
-        <ThemedText style={styles.title}>{notification.title}</ThemedText>
-        <ThemedText style={LoginTypography.body} themeColor="textSecondary">
-          {notification.message}
-        </ThemedText>
+      <ThemedText style={[styles.title, notification.read && styles.read]}>{notification.title}</ThemedText>
+      <ThemedText style={Type.small} themeColor="textSecondary">{notification.message}</ThemedText>
+      {notification.variantAlert && <ThemedText style={Type.mono} themeColor="textMuted">
+        {[notification.variantAlert.productName,
+          notification.variantAlert.sku ? `Réf. ${notification.variantAlert.sku}` : `Variante n° ${notification.variantAlert.variantId}`,
+          notification.variantAlert.currentStock !== null ? `stock ${notification.variantAlert.currentStock}` : ''].filter(Boolean).join(' · ')}
+      </ThemedText>}
+      <View style={styles.actions}>
+        {!!notification.productSlug && <Pressable accessibilityRole="link" accessibilityLabel={`Voir le produit : ${notification.title}`}
+          onPress={() => router.push(productHref(notification.productSlug!, notification.variantId))} hitSlop={8}
+          style={({ pressed }) => [styles.action, { opacity: pressed ? 0.6 : 1 }]}>
+          <ThemedText style={[Type.small, styles.actionText, { color: theme.accent }]}>Voir le produit</ThemedText>
+        </Pressable>}
+        {!notification.read && <Pressable accessibilityRole="button" accessibilityLabel={`Marquer comme lue : ${notification.title}`}
+          accessibilityState={{ disabled: busy, busy }} disabled={busy} onPress={() => void onMarkRead(notification.id)} hitSlop={8}
+          style={({ pressed }) => [styles.action, { opacity: pressed || busy ? 0.6 : 1 }]}>
+          <ThemedText style={[Type.small, styles.actionText]} themeColor="textSecondary">Marquer comme lue</ThemedText>
+        </Pressable>}
       </View>
-
-      {notification.variantAlert && (
-        <View
-          style={[
-            styles.variantBox,
-            { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-          ]}
-        >
-          {!!notification.variantAlert.productName && (
-            <ThemedText style={styles.variantProduct}>
-              {notification.variantAlert.productName}
-            </ThemedText>
-          )}
-          <ThemedText style={styles.variantMeta} themeColor="textSecondary">
-            {notification.variantAlert.sku
-              ? `Réf. ${notification.variantAlert.sku}`
-              : `Variante #${notification.variantAlert.variantId}`}
-            {notification.variantAlert.currentStock !== null
-              ? ` · Stock : ${notification.variantAlert.currentStock}`
-              : ''}
-          </ThemedText>
-        </View>
-      )}
-
-      {!!notification.productSlug && (
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`Voir le produit : ${notification.title}`}
-          onPress={() => router.push(productHref(notification.productSlug!, notification.variantId))}
-          style={({ pressed }) => [
-            styles.secondaryButton,
-            { backgroundColor: theme.background, borderColor: theme.borderStrong },
-            pressed && styles.pressed,
-          ]}
-        >
-          <ThemedText style={styles.buttonText}>Voir le produit →</ThemedText>
-        </Pressable>
-      )}
-
-      {!notification.read && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Marquer comme lue : ${notification.title}`}
-          accessibilityState={{ disabled: busy, busy }}
-          disabled={busy}
-          onPress={() => void onMarkRead(notification.id)}
-          style={({ pressed }) => [
-            styles.secondaryButton,
-            { backgroundColor: theme.background, borderColor: theme.borderStrong },
-            (pressed || busy) && styles.pressed,
-          ]}
-        >
-          <ThemedText style={styles.buttonText}>Marquer comme lue</ThemedText>
-        </Pressable>
-      )}
     </View>
-  );
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.small,
-  },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: Spacing.two,
-    flexWrap: 'wrap',
-  },
-  badges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    flexWrap: 'wrap',
-  },
-  badge: {
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.small,
-    paddingVertical: 5,
-  },
-  badgeText: {
-    fontSize: 12,
-    lineHeight: 17,
-    fontWeight: '600',
-  },
-  dateText: {
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  body: {
-    gap: Spacing.one,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '600',
-    lineHeight: 23,
-  },
-  variantBox: {
-    borderWidth: 1,
-    borderRadius: Radius.panel,
-    padding: Spacing.small,
-    gap: Spacing.half,
-  },
-  variantProduct: {
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  variantMeta: {
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  secondaryButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-  },
-  buttonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  pressed: {
-    opacity: 0.78,
-  },
+  row: { flexDirection: 'row', gap: 12, paddingHorizontal: Gutter, paddingVertical: 14, borderBottomWidth: 1 },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
+  main: { flex: 1, gap: 4 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
+  date: { fontSize: 11 },
+  title: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
+  read: { fontWeight: '500' },
+  actions: { flexDirection: 'row', gap: 18, marginTop: 6, flexWrap: 'wrap' },
+  action: { minHeight: 28, justifyContent: 'center' },
+  actionText: { fontWeight: '600' },
 });

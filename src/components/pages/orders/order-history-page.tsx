@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { padding: 16, gap: 20, maxWidth: 1200, width: '100%', alignSelf: 'center', paddingBottom: 32 },
   header: { gap: 8 },
-  card: { borderWidth: 1, borderRadius: Radius.card, padding: 16, gap: 12 },
+  card: { gap: 12 },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTopWidth: 1 },

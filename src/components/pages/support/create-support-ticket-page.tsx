@@ -14,7 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppHeader } from '@/components/shared/navigation/app-header';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
-import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { ControlSize, Gutter, LoginTypography, MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
@@ -195,22 +195,8 @@ export function CreateSupportTicketPage() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.root}
         >
+          <AppHeader back backLabel="Retour aux tickets SAV" onBack={() => (router.canGoBack() ? router.back() : router.replace('/support'))} />
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <AppHeader back padded={false} />
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Retour aux tickets SAV"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/support'))}
-              style={({ pressed }) => [
-                styles.backButton,
-                { borderColor: theme.borderStrong },
-                pressed && styles.pressed,
-              ]}
-            >
-              <ThemedText style={styles.buttonText}>← Tickets SAV</ThemedText>
-            </Pressable>
-
             <View style={styles.pageHeader}>
               <ThemedText accessibilityRole="header" style={LoginTypography.title}>
                 Nouveau ticket SAV
@@ -346,7 +332,7 @@ export function CreateSupportTicketPage() {
                             ]}
                           >
                             <View style={styles.orderOptionHeader}>
-                              <ThemedText style={styles.orderOptionTitle}>
+                              <ThemedText style={[styles.orderOptionTitle, styles.mono]}>
                                 {order.orderNumber}
                               </ThemedText>
                               <ThemedText style={styles.orderOptionMeta} themeColor="textSecondary">
@@ -400,8 +386,8 @@ export function CreateSupportTicketPage() {
                           style={({ pressed }) => [
                             styles.categoryChip,
                             {
-                              backgroundColor: active ? theme.accent : theme.background,
-                              borderColor: active ? theme.accent : theme.borderStrong,
+                              backgroundColor: active ? theme.text : theme.background,
+                              borderColor: active ? theme.text : theme.borderStrong,
                               opacity: !selectedOrder && requiresOrder ? 0.5 : 1,
                             },
                             pressed && styles.pressed,
@@ -410,7 +396,7 @@ export function CreateSupportTicketPage() {
                           <ThemedText
                             style={[
                               styles.categoryText,
-                              { color: active ? theme.onAccent : theme.text },
+                              { color: active ? theme.background : theme.textSecondary },
                             ]}
                           >
                             {getTicketCategoryLabel(item)}
@@ -540,133 +526,29 @@ export function CreateSupportTicketPage() {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  content: {
-    padding: Spacing.three,
-    gap: Spacing.four,
-    maxWidth: 800,
-    width: '100%',
-    alignSelf: 'center',
-    paddingBottom: Spacing.five,
-  },
-  backButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-  },
-  pageHeader: {
-    gap: Spacing.two,
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.three,
-  },
-  errorBanner: {
-    borderRadius: Radius.panel,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.small,
-  },
-  fieldGroup: {
-    gap: Spacing.one,
-  },
-  optionsList: {
-    gap: Spacing.two,
-  },
-  orderOption: {
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    padding: Spacing.small,
-    gap: Spacing.half,
-  },
-  orderOptionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-  },
-  orderOptionTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  orderOptionMeta: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  helperText: {
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  categoryGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
-  },
-  categoryChip: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  categoryText: {
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  input: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.small,
-    ...LoginTypography.body,
-  },
-  textarea: {
-    minHeight: 120,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.small,
-    paddingVertical: Spacing.small,
-    ...LoginTypography.body,
-  },
-  errorText: {
-    fontSize: 13,
-    lineHeight: 20,
-  },
-  actions: {
-    gap: Spacing.small,
-    paddingTop: Spacing.one,
-  },
-  primaryButton: {
-    minHeight: ControlSize.primary,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  pressed: {
-    opacity: 0.78,
-  },
+  root: { flex: 1 },
+  content: { paddingHorizontal: Gutter, gap: Spacing.four, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center', paddingBottom: Spacing.five },
+  pageHeader: { gap: Spacing.one },
+  // The form sits on the page itself: sections separated by space, no framed card.
+  card: { gap: Spacing.four },
+  errorBanner: { borderRadius: Radius.control, padding: 12 },
+  fieldGroup: { gap: Spacing.two },
+  optionsList: { gap: Spacing.two },
+  orderOption: { borderWidth: 1, borderRadius: Radius.panel, paddingHorizontal: 14, paddingVertical: 12, gap: 2 },
+  orderOptionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  orderOptionTitle: { fontSize: 15, fontWeight: '600', lineHeight: 20 },
+  mono: { fontFamily: Type.money.fontFamily, fontSize: 14 },
+  orderOptionMeta: { fontSize: 13, lineHeight: 18 },
+  helperText: { fontSize: 13, lineHeight: 19 },
+  categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  categoryChip: { height: 36, borderWidth: 1, borderRadius: 18, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
+  categoryText: { fontSize: 13.5, fontWeight: '500', lineHeight: 18 },
+  input: { minHeight: ControlSize.input, borderWidth: 1, borderRadius: Radius.control, paddingHorizontal: 14, ...Type.body },
+  textarea: { minHeight: 140, borderWidth: 1, borderRadius: Radius.control, padding: 14, ...Type.body },
+  errorText: { fontSize: 13, lineHeight: 20 },
+  actions: { gap: Spacing.small, paddingTop: Spacing.one },
+  primaryButton: { minHeight: ControlSize.primary, borderRadius: Radius.pill, paddingHorizontal: Spacing.four, alignItems: 'center', justifyContent: 'center' },
+  secondaryButton: { minHeight: ControlSize.primary, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.three, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { fontSize: 16, fontWeight: '600', lineHeight: 22 },
+  pressed: { opacity: 0.78 },
 });
