@@ -1,73 +1,43 @@
 # Design
 
-## Source of truth
-- Status: Active. Last refreshed: 2026-11-05.
-- Surface: Expo customer mobile app and responsive web preview.
-- Evidence: `AGENT.md`, `AGENTS.md`, [design/DESIGN-log.md](design/DESIGN-log.md), theme and themed components. Paths are relative to the root of the `e-commerce-MOBILE-FRONT` repository.
-- The detailed specification exists at [design/DESIGN-log.md](design/DESIGN-log.md); the `design_system.md` reference in AGENT.md is stale.
+## Source de vérité
+- État : actif. Refonte du 1er décembre 2026, direction « le ticket de caisse ».
+- Surface : application mobile Expo (Android et iPhone), thème clair seulement.
+- Produit : voir [PRODUCT.md](PRODUCT.md). Contrat de direction : [.impeccable/surfaces/src-app.md](.impeccable/surfaces/src-app.md).
+- Code : `src/constants/theme.ts` (jetons), `src/components/shared/` (composants partagés).
+- L'ancienne charte ambre et bois est abandonnée ; [design/DESIGN-log.md](design/DESIGN-log.md) reste comme archive.
 
-## Brand
-- Warm, restrained technology store: PCs, smartphones, components and peripherals. Preserve the existing LOG identity and amber theme.
-- Wood-ring geometry is a provisional wordmark; no approved logo is bundled.
-- Avoid gradients, decorative shadows, extra brand colors, and unsupported trust claims.
+## Idée
+log tient le registre de vos achats : tout ce qui touche à l'argent (prix, remises, panier, commande, confirmation) se lit comme un ticket de caisse, net et exact. Le reste de l'app reste calme et aéré.
 
-## Product goals
-- Browse categories, search products and technical specifications, combine facets, compare prices and inspect product details.
-- Preserve the existing Keycloak sign-in. No checkout or cart changes in this delivery.
-- Catalog service is absent: use explicitly labelled demonstration data, isolated in `src/services/catalog.ts`; never imply that demo stock or prices are live.
+## Couleurs
+| Rôle | Valeur | Usage |
+|---|---|---|
+| Papier | `#FFFFFF` | fond de tous les écrans |
+| Ticket | `#F6F5F1` | papier des tickets, champ de recherche |
+| Encre | `#141414` | texte, pastille sélectionnée |
+| Secondaire / atténué | `#4A4741` / `#716D65` | textes secondaires, libellés |
+| Filets | `#E4E1DA` / `#CFCBC2` | séparations, bordures de contrôles |
+| Encre de tampon | `#2533C9` | **seule** couleur d'action et d'état actif |
+| Sélection | `#E8EAFB` | fond d'un état actif |
+| Promo / erreur | `#B3261E` | remises, prix barrés, erreurs, suppression |
+| Offert / succès | `#1F7A4A` | livraison offerte, livré, en stock |
 
-## Personas and jobs
-- Customers choosing computing equipment, primarily on phones, with responsive web support.
+## Typographie
+- Interface : police du système (Roboto sur Android, SF sur iPhone), échelle `Type` de `theme.ts`.
+- Montants, références, dates : JetBrains Mono (OFL, embarquée dans `assets/fonts`), chiffres tabulaires.
+- Libellés : petites capitales en mono espacé (`Type.label`).
 
-## Information architecture
-- `/`: redirects to `/home` without requiring sign-in; `/login`: optional Keycloak login with a return button at the top left; `/home`: storefront with horizontal product rows grouped by type; `/product/[id]`: product detail and related items.
-- The sidebar owns the Catégories entry. Clicking it expands a form with product type, brand and minimum/maximum price. Submitting closes the sidebar and filters the homepage rows.
-- Page components live outside routing in `src/components/pages/<page>/`. Reusable components live in `src/components/shared/<domain>/`, grouped by their responsibility.
+## Composants
+- `ticket/` : `Receipt` (papier ticket, bord déchiré), `ReceiptRow` (libellé, pointillés, montant), `Leader`, `TornEdge`, `Stamp` (« PAYÉ »), `MiniCartReceipt`, `FreeShippingGauge`, `OrderTimeline`.
+- `ui/` : `Button` (principal bleu, secondaire bordé, discret, danger), `Chip`, `Icon` (jeu SVG maison, trait 1,75), `ListRow`, `StatusPill`.
+- `navigation/` : `AppHeader` (logo « log. » ou retour, panier avec compteur), `TabBar` (Accueil, Catalogue, Panier, Compte ; pastille Material sur Android, teinte sur iPhone).
+- Grille produit à filets fins, deux colonnes, pas de cartes ombrées.
 
-## Design principles
-- Amber identifies actions; explicit text identifies errors.
-- Whitespace and contrasting surfaces create hierarchy.
-- Preserve form values on recoverable errors.
-
-## Visual language
-- Palette, type, spacing, and shapes follow [design/DESIGN-log.md](design/DESIGN-log.md).
-- Bundle Manrope locally with its OFL license; no runtime font CDN.
-- Controls: 6px radius, 44px minimum; primary action: 52px.
-- No animation; preserve the existing logo. Catalog photos are remote illustrations with a text fallback on failure.
-
-## Components
-- Reuse ThemedText, ThemedView, useTheme, and useColorScheme.
-- Keep one component per file, named in kebab-case after its exported component. Keep its props and styles in that file; do not bundle unrelated components into files such as `catalog-ui.tsx`.
-- Group shared components by domain: `shared/product/` for ProductImage and ProductCard, `shared/catalog/` for CategoryForm, `shared/forms/` for Choice, `shared/navigation/` for SideMenu, `shared/brand/` for LoginBrand, and `shared/ui/` for ThemedText and ThemedView.
-- Page-specific components stay in `pages/<page>/`: for example, LoginPage and LoginForm belong to `pages/login/`. Promote a component into the appropriate shared domain when it is reused outside its page.
-- Shared components may compose other shared components, but must not import from `pages/`. Import components directly from their individual files.
-- Extend the existing theme.ts tokens; no additional theme file or dependencies.
-
-## Accessibility
-- Target WCAG AA: persistent labels, autofill, named controls, explicit errors and focus borders.
-- Next focuses password; Go submits; first invalid field receives focus.
-- Support text scaling, safe areas, scrolling, keyboard avoidance, and reduced motion.
-
-## Responsive behavior
-- Preserve login layout and the homepage hero. Homepage scrolls vertically through product types; each type has a horizontal product carousel within 1200px.
-- Product cards are at most 280px wide. The category form stays in the scrollable sidebar. Product details use two columns from 800px.
-
-## Interaction states
-- Category form: draft selection, matching product count, explicit apply, reset and invalid price-range feedback. Changing type clears the draft brand to avoid incompatible selections.
-- Catalog: applied criteria summary, clear criteria, empty results, live search across the grouped rows. Closing the sidebar without applying leaves the homepage unchanged.
-- Facets combine OR within a group and AND between groups. Counts omit their own group's selection. Search ignores accents and case.
-- Detail: available, unavailable and unknown product; return navigation preserves the existing screen when available.
-- Data is local; no simulated network loading or success feedback. Remote image errors show product names.
-
-## Content voice
-- Concise French customer copy. Uppercase persistent field labels, no technical implementation details.
-
-## Implementation constraints
-- Expo 58, React Native 0.88, Expo Router, npm.
-- Full dark mode is unspecified in the source; use an explicitly provisional mapping of its existing dark-surface colors, with matching theme keys.
-- Run typecheck and lint; check web rendering and form interactions. Native keyboard behavior needs a device/emulator.
-
-## Open questions
-- [ ] Confirm brand name and approved logo.
-- [ ] Supply the catalog API contract and approved product photography for production data.
-- [ ] Approve full dark-theme mapping.
+## Règles
+- Le bleu ne sert qu'aux actions et aux états actifs.
+- Pas de cartes encadrées pour structurer une page : filets fins et espace.
+- Les montants sont toujours en mono, alignés à droite avec pointillés quand ils sont sur un ticket.
+- Aucune promesse que les données ne portent pas (délais de livraison, dates de fin de promo).
+- Zones tactiles de 48 au minimum ; libellés d'accessibilité sur toute commande dessinée.
+- Le logo est provisoire et pourra être redessiné.
