@@ -21,15 +21,17 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const count = useCartCount(state.index);
+  const active = state.routes[state.index]?.name;
   return <View accessibilityRole="tablist" style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8), backgroundColor: theme.background, borderTopColor: theme.border }]}>
-    {state.routes.map((route, index) => {
-      const focused = state.index === index;
+    {state.routes.filter(route => icons[route.name]).map((route) => {
+      const focused = route.name === active;
       const label = String(descriptors[route.key].options.title ?? route.name);
       const badge = route.name === 'cart' && count > 0 ? count : 0;
       const color = focused ? (Platform.OS === 'ios' ? theme.accent : theme.text) : theme.textMuted;
       const onPress = () => {
         const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-        if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+        const onTab = state.routes[state.index]?.key === route.key;
+        if (!onTab && !event.defaultPrevented) navigateToTab(route.key);
       };
       return <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }}
         accessibilityLabel={badge ? `${label}, ${badge} article${badge > 1 ? 's' : ''}` : label}
