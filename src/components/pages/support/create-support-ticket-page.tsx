@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SideMenu } from '@/components/shared/navigation/side-menu';
+import { AppHeader } from '@/components/shared/navigation/app-header';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
 import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
@@ -196,7 +196,7 @@ export function CreateSupportTicketPage() {
           style={styles.root}
         >
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <SideMenu />
+            <AppHeader back padded={false} />
 
             <Pressable
               accessibilityRole="button"
@@ -593,18 +593,15 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   orderOptionTitle: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,
   },
   orderOptionMeta: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     lineHeight: 18,
   },
   helperText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     lineHeight: 19,
   },
@@ -622,7 +619,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   categoryText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     fontWeight: '600',
     lineHeight: 18,
@@ -643,7 +639,6 @@ const styles = StyleSheet.create({
     ...LoginTypography.body,
   },
   errorText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     lineHeight: 20,
   },
@@ -667,7 +662,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,

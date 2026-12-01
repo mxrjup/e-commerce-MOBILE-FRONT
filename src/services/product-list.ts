@@ -10,9 +10,10 @@ export type ProductCard = {
 };
 export type ProductPageResponse = { content: ProductCard[]; page: number; size: number; totalElements: number; totalPages: number };
 
-export function productListPath(filters: ProductFilters = {}, page = 0) {
+export function productListPath(filters: ProductFilters = {}, page = 0, size = 12) {
   if (!Number.isSafeInteger(page) || page < 0) throw new Error('Page invalide.');
-  const query = new URLSearchParams({ page: String(page), size: '12' });
+  if (!Number.isSafeInteger(size) || size < 1 || size > 50) throw new Error('Taille de page invalide.');
+  const query = new URLSearchParams({ page: String(page), size: String(size) });
   for (const key of Object.values(catalogFilterKeys)) {
     if (filters[key]?.trim()) query.set(key, filters[key]!);
   }

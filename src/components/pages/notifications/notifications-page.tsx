@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NotificationItemCard } from '@/components/pages/notifications/notification-item-card';
-import { SideMenu } from '@/components/shared/navigation/side-menu';
+import { AppHeader } from '@/components/shared/navigation/app-header';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
 import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
@@ -144,7 +144,7 @@ export function NotificationsPage() {
     <ThemedView style={styles.root}>
       <SafeAreaView style={styles.root}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <SideMenu />
+          <AppHeader back padded={false} />
 
           <View style={styles.pageHeader}>
             <ThemedText accessibilityRole="header" style={LoginTypography.title}>
@@ -387,7 +387,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     fontWeight: '600',
     lineHeight: 18,
@@ -413,7 +412,6 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   primaryCompactText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,
@@ -427,7 +425,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,

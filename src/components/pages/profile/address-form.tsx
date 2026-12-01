@@ -376,7 +376,6 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   title: {
-    fontFamily: 'Manrope',
     fontSize: 18,
     fontWeight: '600',
     lineHeight: 26,
@@ -408,7 +407,6 @@ const styles = StyleSheet.create({
     ...LoginTypography.body,
   },
   errorText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     lineHeight: 20,
   },
@@ -455,7 +453,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryButtonText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,

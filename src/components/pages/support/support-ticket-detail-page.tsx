@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TicketStatusBadge } from '@/components/pages/support/ticket-status-badge';
-import { SideMenu } from '@/components/shared/navigation/side-menu';
+import { AppHeader } from '@/components/shared/navigation/app-header';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
 import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
@@ -138,7 +138,7 @@ export function SupportTicketDetailPage() {
           style={styles.root}
         >
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <SideMenu />
+            <AppHeader back padded={false} />
 
             <View style={styles.navRow}>
               <Pressable
@@ -461,7 +461,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   metaText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     lineHeight: 19,
   },
@@ -475,13 +474,11 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   orderBannerText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,
   },
   orderLinkText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     fontWeight: '600',
     lineHeight: 18,
@@ -510,13 +507,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   authorLabel: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     fontWeight: '600',
     lineHeight: 18,
   },
   timestampText: {
-    fontFamily: 'Manrope',
     fontSize: 12,
     lineHeight: 17,
   },
@@ -534,7 +529,6 @@ const styles = StyleSheet.create({
     ...LoginTypography.body,
   },
   errorText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     lineHeight: 20,
   },
@@ -555,7 +549,6 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   buttonText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,

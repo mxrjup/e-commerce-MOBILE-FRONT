@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AddressCard } from '@/components/pages/profile/address-card';
 import { AddressForm } from '@/components/pages/profile/address-form';
 import { ProfileDetailsCard } from '@/components/pages/profile/profile-details-card';
-import { SideMenu } from '@/components/shared/navigation/side-menu';
+import { AppHeader } from '@/components/shared/navigation/app-header';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
 import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
@@ -210,7 +210,7 @@ export function ProfilePage() {
           style={styles.root}
         >
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <SideMenu />
+            <AppHeader back padded={false} />
 
             <View style={styles.pageHeader}>
               <ThemedText accessibilityRole="header" style={LoginTypography.title}>
@@ -413,7 +413,6 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
   sectionTitle: {
-    fontFamily: 'Manrope',
     fontSize: 20,
     fontWeight: '800',
     lineHeight: 28,
@@ -439,7 +438,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addAddressText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,
@@ -453,7 +451,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryButtonText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,

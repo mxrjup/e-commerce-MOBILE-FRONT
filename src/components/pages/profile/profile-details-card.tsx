@@ -323,7 +323,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   sectionTitle: {
-    fontFamily: 'Manrope',
     fontSize: 18,
     fontWeight: '600',
     lineHeight: 26,
@@ -356,7 +355,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   errorText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     lineHeight: 20,
   },
@@ -385,7 +383,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,

@@ -3,10 +3,17 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Choice } from '@/components/shared/forms/choice';
+import { AppHeader } from '@/components/shared/navigation/app-header';
+import { Leader } from '@/components/shared/ticket/leader';
+import { Receipt } from '@/components/shared/ticket/receipt';
+import { ReceiptRow } from '@/components/shared/ticket/receipt-row';
+import { Button } from '@/components/shared/ui/button';
+import { Icon } from '@/components/shared/ui/icon';
+import { useCartSummary } from '@/hooks/use-cart-summary';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
-import { formatPrice } from '@/components/pages/cart/cart-logic';
-import { ControlSize, LoginTypography, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { formatPrice } from '@/components/shared/catalog/catalog-products';
+import { ControlSize, Gutter, MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import type { ProductDetail, ProductVariant } from '@/services/product-detail';
 import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
@@ -25,10 +32,8 @@ import { useProduct } from './use-product';
 function AddToCart({ title, label, variant }: { title: string; label: string; variant: ProductVariant }) {
   const api = useApi();
   const { user } = useAuth();
-  const theme = useTheme();
   const [status, setStatus] = useState<AddToCartStatus>('idle');
   const [error, setError] = useState('');
-  const disabled = !variant.available || status === 'sending';
   const inline = Platform.OS === 'web';
 
   async function add() {
@@ -49,13 +54,10 @@ function AddToCart({ title, label, variant }: { title: string; label: string; va
   }
 
   return <View style={styles.addGroup}>
-    {inline && status === 'added' && <ThemedText accessibilityLiveRegion="polite" testID="add-to-cart-feedback">Ajouté au panier.</ThemedText>}
-    {!!error && <ThemedText accessibilityRole="alert">{error}</ThemedText>}
-    <Pressable accessibilityRole="button" accessibilityLabel={`Ajouter ${title} au panier`} accessibilityState={{ disabled, busy: status === 'sending' }}
-      disabled={disabled} onPress={() => void add()}
-      style={({ pressed }) => [styles.addButton, { backgroundColor: theme.accent, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 }]}>
-      <ThemedText style={[LoginTypography.button, { color: theme.onAccent }]}>{addToCartLabel(variant, status)}</ThemedText>
-    </Pressable>
+    {inline && status === 'added' && <ThemedText accessibilityLiveRegion="polite" testID="add-to-cart-feedback" style={Type.small} themeColor="ok">Ajouté au panier.</ThemedText>}
+    {!!error && <ThemedText accessibilityRole="alert" style={Type.small} themeColor="danger">{error}</ThemedText>}
+    <Button label={addToCartLabel(variant, status)} accessibilityLabel={`Ajouter ${title} au panier`} disabled={!variant.available} busy={status === 'sending'}
+      trailing={variant.available ? formatPrice(variant.priceInclTax) : undefined} onPress={() => void add()} />
   </View>;
 }
 
@@ -69,42 +71,58 @@ function ProductContent({ product, variant, onSelect }: {
   variant: ProductVariant | undefined;
   onSelect: (variantId: number) => void;
 }) {
+  const theme = useTheme();
   const description = descriptionText(product.description);
+  const reduced = variant && promotion(variant);
   return <>
-    <ThemedText themeColor="textSecondary">{product.brand.name} · {product.category.name}</ThemedText>
-    <ThemedText testID="product-title" accessibilityRole="header" style={styles.title}>{product.title}</ThemedText>
     <ProductGallery key={variant?.id ?? 'empty'} images={productImages(variant)} title={product.title} />
-    {variant && <>
-      <View accessibilityLiveRegion="polite" style={styles.group}>
-        <ThemedText testID="product-price" style={styles.price}>{formatPrice(variant.priceInclTax)} TTC</ThemedText>
-        {promotion(variant) && <ThemedText accessibilityLabel={`Ancien prix : ${formatPrice(variant.regularPriceInclTax!)} TTC`} style={styles.oldPrice}>{formatPrice(variant.regularPriceInclTax!)} TTC</ThemedText>}
-        {variant.ecoTaxInclTax !== null && <ThemedText themeColor="textSecondary">Dont {formatPrice(variant.ecoTaxInclTax)} d’éco-participation</ThemedText>}
-        <ThemedText testID="product-availability">{availability(variant)}</ThemedText>
-        <ThemedText themeColor="textSecondary">Référence : {variant.sku}</ThemedText>
+    <View style={styles.body}>
+      <View style={styles.titleBlock}>
+        <ThemedText style={Type.label} themeColor="textMuted">{product.brand.name} · {product.category.name}</ThemedText>
+        <ThemedText testID="product-title" accessibilityRole="header" style={styles.title}>{product.title}</ThemedText>
       </View>
-      <ProductAlert key={variant.id} product={product} variant={variant} />
-      {product.attributes.map((attribute, index) => <View key={attribute.name} style={styles.group}>
-        <ThemedText style={LoginTypography.button}>{attribute.name} : {variant.values[attribute.name]}</ThemedText>
-        <View style={styles.options}>{attribute.values.map(value => {
-          const candidate = variantForValue(product, variant, index, value);
-          return <Choice key={value} label={value} accessibilityLabel={`${attribute.name} : ${value}`} selected={variant.values[attribute.name] === value}
-            disabled={!candidate} onPress={() => candidate && onSelect(candidate.id)} />;
-        })}</View>
-      </View>)}
-      {product.attributes.length > 1 && <ThemedText themeColor="textSecondary">Les choix suivants s’adaptent aux combinaisons proposées.</ThemedText>}
-      {product.attributes.length === 0 && product.variants.length > 1 && <View style={styles.options}>
-        {product.variants.map(v => <Choice key={v.id} label={v.sku} selected={v.id === variant.id} onPress={() => onSelect(v.id)} />)}
-      </View>}
-    </>}
-    {!variant && <ThemedText>Aucune variante disponible.</ThemedText>}
-    <ProductSection title="Description"><ThemedText style={LoginTypography.body}>{description || 'Aucune description disponible.'}</ThemedText></ProductSection>
-    <ProductSection title="Caractéristiques techniques">
-      {product.specifications.length ? product.specifications.map((spec, index) => <View key={`${spec.key}-${index}`} style={styles.specification}>
-        <ThemedText style={LoginTypography.button}>{spec.key}</ThemedText><ThemedText style={LoginTypography.body}>{spec.value}</ThemedText>
-      </View>) : <ThemedText>Aucune caractéristique renseignée.</ThemedText>}
-    </ProductSection>
-    <ProductReviews key={product.slug} slug={product.slug} />
-    <ProductAccessories accessories={product.accessories ?? []} />
+      {variant && <>
+        <View accessibilityLiveRegion="polite">
+          <Receipt torn="both" style={styles.receipt}>
+            {reduced ? <>
+              <ReceiptRow label="Prix" value={formatPrice(variant.regularPriceInclTax!)} struck accessibilityLabel={`Ancien prix : ${formatPrice(variant.regularPriceInclTax!)} TTC`} />
+              <ReceiptRow label="Remise" value={`−${formatPrice(variant.regularPriceInclTax! - variant.priceInclTax)}`} tone="sale" />
+            </> : null}
+            {variant.ecoTaxInclTax !== null && <ReceiptRow small label="dont éco-participation" value={formatPrice(variant.ecoTaxInclTax)} tone="muted" />}
+            <ReceiptRow label="Total TTC" value={formatPrice(variant.priceInclTax)} valueTestID="product-price" total={Boolean(reduced) || variant.ecoTaxInclTax !== null} />
+          </Receipt>
+          <View style={styles.stock}>
+            <View style={[styles.dot, { backgroundColor: variant.available ? theme.ok : theme.danger }]} />
+            <ThemedText testID="product-availability" style={[Type.small, { color: variant.available ? theme.ok : theme.danger }]}>{availability(variant)}</ThemedText>
+            <ThemedText style={[Type.mono, styles.sku]} themeColor="textMuted">Réf. {variant.sku}</ThemedText>
+          </View>
+        </View>
+        {product.attributes.map((attribute, index) => <View key={attribute.name} style={styles.group}>
+          <ThemedText style={Type.small} themeColor="textMuted">{attribute.name} : <ThemedText style={[Type.small, styles.strong]}>{variant.values[attribute.name]}</ThemedText></ThemedText>
+          <View style={styles.options}>{attribute.values.map(value => {
+            const candidate = variantForValue(product, variant, index, value);
+            return <Choice key={value} label={value} accessibilityLabel={`${attribute.name} : ${value}`} selected={variant.values[attribute.name] === value}
+              disabled={!candidate} onPress={() => candidate && onSelect(candidate.id)} />;
+          })}</View>
+        </View>)}
+        {product.attributes.length > 1 && <ThemedText style={Type.caption} themeColor="textMuted">Les choix suivants s’adaptent aux combinaisons proposées.</ThemedText>}
+        {product.attributes.length === 0 && product.variants.length > 1 && <View style={styles.options}>
+          {product.variants.map(v => <Choice key={v.id} label={v.sku} selected={v.id === variant.id} onPress={() => onSelect(v.id)} />)}
+        </View>}
+        <ProductAlert key={variant.id} product={product} variant={variant} />
+      </>}
+      {!variant && <ThemedText>Aucune variante disponible.</ThemedText>}
+      <ProductSection title="Description"><ThemedText style={[Type.body, { color: theme.textSecondary }]}>{description || 'Aucune description disponible.'}</ThemedText></ProductSection>
+      <ProductSection title="Caractéristiques techniques">
+        {product.specifications.length ? product.specifications.map((spec, index) => <View key={`${spec.key}-${index}`} style={styles.specification} accessible accessibilityLabel={`${spec.key} : ${spec.value}`}>
+          <ThemedText style={Type.small} themeColor="textSecondary">{spec.key}</ThemedText>
+          <Leader />
+          <ThemedText style={[Type.mono, styles.specValue]}>{spec.value}</ThemedText>
+        </View>) : <ThemedText themeColor="textMuted">Aucune caractéristique renseignée.</ThemedText>}
+      </ProductSection>
+      <ProductReviews key={product.slug} slug={product.slug} />
+      <ProductAccessories accessories={product.accessories ?? []} />
+    </View>
   </>;
 }
 
@@ -116,32 +134,43 @@ export function ProductPage({ slug, initialVariantId }: { slug: string; initialV
   // Ouverte depuis une alerte ou une notification, la fiche part de la variante suivie (?variant=).
   const [selectedId, setSelectedId] = useState<number | undefined>(initialVariantId);
   const variant = data ? data.variants.find(v => v.id === selectedId) ?? defaultVariant(data) : undefined;
+  const cart = useCartSummary();
   return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
+    <AppHeader back backLabel="Retour au catalogue" onBack={() => router.canGoBack() ? router.back() : router.replace('/catalog')} cartCount={cart.count} />
     <ScrollView contentContainerStyle={styles.content}>
-      <Choice label="Retour au catalogue" onPress={() => router.replace('/catalog')} />
-      {loading && <View accessibilityLiveRegion="polite" style={styles.group}><ActivityIndicator color={theme.accent} /><ThemedText>Chargement du produit…</ThemedText></View>}
-      {notFound ? <ThemedText accessibilityRole="header" style={LoginTypography.lead}>Produit introuvable</ThemedText> : error ? <ThemedText accessibilityRole="alert">{error}</ThemedText> : null}
-      {(error || notFound) && !!slug && <Choice label="Réessayer" onPress={retry} />}
+      {loading && <View accessibilityLiveRegion="polite" style={[styles.group, styles.padded]}><ActivityIndicator color={theme.accent} /><ThemedText themeColor="textSecondary">Chargement du produit…</ThemedText></View>}
+      {notFound ? <ThemedText accessibilityRole="header" style={[Type.heading, styles.padded]}>Produit introuvable</ThemedText> : error ? <ThemedText accessibilityRole="alert" style={styles.padded}>{error}</ThemedText> : null}
+      {(error || notFound) && !!slug && <View style={styles.padded}><Choice label="Réessayer" onPress={retry} /></View>}
       {data && <ProductContent key={data.id} product={data} variant={variant} onSelect={setSelectedId} />}
     </ScrollView>
-    <View testID="product-footer" style={[styles.footer, { borderColor: theme.border }]}>
+    <View testID="product-footer" style={[styles.footer, { borderColor: theme.border, backgroundColor: theme.background }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Voir mon panier" onPress={() => router.push('/cart')}
+        style={({ pressed }) => [styles.cartButton, { borderColor: theme.borderStrong, opacity: pressed ? 0.7 : 1 }]}>
+        <Icon name="bag" color={theme.text} />
+      </Pressable>
       {data && variant && <AddToCart key={variant.id} title={data.title} label={variantLabel(data, variant)} variant={variant} />}
-      <Choice label="Voir mon panier" onPress={() => router.push('/cart')} />
     </View>
   </SafeAreaView></ThemedView>;
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { padding: Spacing.three, gap: Spacing.four, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' },
-  title: { ...LoginTypography.title, fontSize: 28, lineHeight: 34 },
-  price: { ...LoginTypography.title, fontSize: 26, lineHeight: 32 },
-  oldPrice: { textDecorationLine: 'line-through' },
+  content: { paddingBottom: Spacing.five, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' },
+  padded: { paddingHorizontal: Gutter },
+  body: { paddingHorizontal: Gutter, gap: Spacing.four, paddingTop: Spacing.three },
+  titleBlock: { gap: 4 },
+  title: { fontSize: 26, lineHeight: 30, fontWeight: '600', letterSpacing: -0.9 },
+  receipt: { marginHorizontal: -4 },
+  stock: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  sku: { marginLeft: 'auto', fontSize: 11 },
+  strong: { color: '#141414', fontWeight: '600' },
   group: { gap: Spacing.two },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  specification: { gap: Spacing.one },
-  // « Ajouter au panier » en principal, a gauche ; « Voir mon panier » a cote, en secondaire.
-  footer: { borderTopWidth: 1, padding: Spacing.small, gap: Spacing.small, flexDirection: 'row', alignItems: 'flex-end' },
+  specification: { flexDirection: 'row', alignItems: 'flex-end', paddingVertical: 4 },
+  specValue: { flexShrink: 1, textAlign: 'right' },
+  // « Voir mon panier » en icône à gauche ; « Ajouter au panier » en principal, avec le prix.
+  footer: { borderTopWidth: 1, paddingHorizontal: Gutter, paddingVertical: Spacing.small, gap: Spacing.small, flexDirection: 'row', alignItems: 'flex-end' },
+  cartButton: { width: ControlSize.primary, height: ControlSize.primary, borderRadius: ControlSize.primary / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   addGroup: { flex: 1, gap: Spacing.one },
-  addButton: { minHeight: ControlSize.primary, borderRadius: Radius.control, paddingHorizontal: Spacing.four, alignItems: 'center', justifyContent: 'center' },
 });

@@ -162,13 +162,11 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   badgeText: {
-    fontFamily: 'Manrope',
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '600',
   },
   dateText: {
-    fontFamily: 'Manrope',
     fontSize: 12,
     lineHeight: 17,
   },
@@ -176,7 +174,6 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
   title: {
-    fontFamily: 'Manrope',
     fontSize: 16,
     fontWeight: '600',
     lineHeight: 23,
@@ -188,13 +185,11 @@ const styles = StyleSheet.create({
     gap: Spacing.half,
   },
   variantProduct: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,
   },
   variantMeta: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     lineHeight: 19,
   },
@@ -208,7 +203,6 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   buttonText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,

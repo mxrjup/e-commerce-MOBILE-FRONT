@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/shared/ui/icon';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/hooks/use-auth';
@@ -75,7 +76,7 @@ export function AuthMethods({ mode, onSwitchMode }: AuthMethodsProps) {
             {busy && activeProvider === 'email' ? (
               <ActivityIndicator color={theme.onAccent} />
             ) : (
-              <ThemedText accessible={false} style={[styles.badgeIcon, { color: theme.onAccent }]}>✉</ThemedText>
+              <Icon name="mail" size={20} color={theme.onAccent} />
             )}
             <ThemedText style={[LoginTypography.button, { color: theme.onAccent }]}>
               {busy && activeProvider === 'email'
@@ -85,7 +86,7 @@ export function AuthMethods({ mode, onSwitchMode }: AuthMethodsProps) {
                   : 'Continuer avec un e-mail'}
             </ThemedText>
             {!(busy && activeProvider === 'email') && (
-              <ThemedText accessible={false} style={[styles.arrow, { color: theme.onAccent }]}>→</ThemedText>
+              <Icon name="chevron" size={20} color={theme.onAccent} strokeWidth={2.2} />
             )}
           </Pressable>
         </View>
@@ -97,7 +98,7 @@ export function AuthMethods({ mode, onSwitchMode }: AuthMethodsProps) {
         onPress={onSwitchMode}
         style={({ pressed }) => [styles.switchRow, (pressed || busy) && styles.dimmed]}>
         <ThemedText style={LoginTypography.body} themeColor="textSecondary">
-          {isRegister ? 'Vous avez déjà un compte ? ' : 'Nouveau sur LOG ? '}
+          {isRegister ? 'Vous avez déjà un compte ? ' : 'Nouveau sur log. ? '}
           <ThemedText style={[LoginTypography.body, styles.switchLink, { color: theme.accent }]}>
             {isRegister ? 'Se connecter' : 'Créer un compte'}
           </ThemedText>

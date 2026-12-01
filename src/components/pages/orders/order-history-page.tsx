@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SideMenu } from '@/components/shared/navigation/side-menu';
+import { AppHeader } from '@/components/shared/navigation/app-header';
+import { formatPrice } from '@/components/shared/catalog/catalog-products';
+import { Icon } from '@/components/shared/ui/icon';
+import { StatusPill } from '@/components/shared/ui/status-pill';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
-import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { ControlSize, LoginTypography, Radius, Spacing, Type } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
@@ -34,10 +37,10 @@ export function OrderHistoryPage() {
 
   return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <SideMenu />
+      <AppHeader back padded={false} />
       <View style={styles.header}>
-        <ThemedText accessibilityRole="header" style={LoginTypography.title}>Historique</ThemedText>
-        <ThemedText themeColor="textSecondary" style={LoginTypography.body}>Suivez vos commandes et ouvrez votre facture.</ThemedText>
+        <ThemedText accessibilityRole="header" style={LoginTypography.title}>Mes commandes</ThemedText>
+        <ThemedText themeColor="textSecondary" style={LoginTypography.body}>Touchez une commande pour la suivre et ouvrir sa facture.</ThemedText>
       </View>
 
       {!user ? (
@@ -70,58 +73,22 @@ export function OrderHistoryPage() {
         <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}> 
           <ThemedText style={LoginTypography.body}>Aucune commande dans votre historique.</ThemedText>
         </View>
-      ) : orders.map(order => (
-        <Pressable
-          key={order.id}
-          accessibilityRole="button"
+      ) : <View style={[styles.list, { borderTopColor: theme.border }]}>{orders.map(order => (
+        <Pressable key={order.id} accessibilityRole="button"
+          accessibilityLabel={`Commande ${order.orderNumber}, ${getOrderStatusLabel(order.status)}, ${formatPrice(order.totalInclTax)}`}
           onPress={() => router.navigate({ pathname: '/orders/[id]', params: { id: String(order.id) } })}
-          style={({ pressed }) => [styles.card, { backgroundColor: theme.background, borderColor: theme.border, opacity: pressed ? 0.9 : 1 }]}
-        >
-          <View style={styles.cardTop}>
-            <View>
-              <ThemedText style={LoginTypography.label} themeColor="textMuted">{order.orderNumber}</ThemedText>
-              <ThemedText style={LoginTypography.lead}>{new Date(order.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</ThemedText>
-            </View>
-            <StatusBadge status={order.status} />
+          style={({ pressed }) => [styles.row, { borderBottomColor: theme.border, opacity: pressed ? 0.6 : 1 }]}>
+          <View style={styles.rowMain}>
+            <ThemedText style={[Type.money, styles.number]}>{order.orderNumber}</ThemedText>
+            <ThemedText style={Type.small} themeColor="textMuted">{new Date(order.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })} · {order.itemCount} article{order.itemCount > 1 ? 's' : ''}</ThemedText>
+            <StatusPill status={order.status} />
           </View>
-
-          <View style={styles.metaRow}>
-            <ThemedText style={LoginTypography.body} themeColor="textSecondary">{order.itemCount} article{order.itemCount > 1 ? 's' : ''}</ThemedText>
-            <ThemedText style={LoginTypography.body} themeColor="textSecondary">{order.deliveryMode}</ThemedText>
-          </View>
-
-          <View style={styles.totalRow}>
-            <ThemedText style={[LoginTypography.body, styles.totalLabel]} themeColor="textMuted">Total</ThemedText>
-            <ThemedText style={LoginTypography.lead}>{order.totalInclTax.toFixed(2).replace('.', ',')} €</ThemedText>
-          </View>
-
-          {/* Pas de facture (commande non payee, ou payee avant les factures) : pas de bouton. */}
-          {!!order.invoiceUrl && <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Voir la facture de la commande ${order.orderNumber}`}
-            onPress={() => void Linking.openURL(order.invoiceUrl!)}
-            style={({ pressed }) => [styles.secondaryAction, { borderColor: theme.border, opacity: pressed ? 0.75 : 1 }]}
-          >
-            <ThemedText style={LoginTypography.button}>Voir la facture</ThemedText>
-          </Pressable>}
+          <ThemedText style={Type.money}>{formatPrice(order.totalInclTax)}</ThemedText>
+          <Icon name="chevron" size={18} color={theme.textMuted} />
         </Pressable>
-      ))}
+      ))}</View>}
     </ScrollView>
   </SafeAreaView></ThemedView>;
-}
-
-function StatusBadge({ status }: { status: OrderHistoryEntry['status'] }) {
-  const theme = useTheme();
-
-  const palette: Record<OrderHistoryEntry['status'], { background: string; text: string }> = {
-    NEW: { background: theme.backgroundElement, text: theme.text },
-    IN_PREPARATION: { background: '#F3EAD9', text: '#7A4C0F' },
-    SHIPPED: { background: '#E8F5F0', text: '#1F6E52' },
-    DELIVERED: { background: '#EAF7EE', text: '#185B3A' },
-    CANCELLED: { background: '#FDECEA', text: theme.danger },
-  };
-
-  return <View style={[styles.badge, { backgroundColor: palette[status].background }]}><ThemedText style={LoginTypography.label} themeColor="text">{getOrderStatusLabel(status)}</ThemedText></View>;
 }
 
 const styles = StyleSheet.create({
@@ -133,7 +100,10 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTopWidth: 1 },
   totalLabel: { marginRight: 8 },
-  badge: { borderRadius: Radius.pill, paddingHorizontal: 10, paddingVertical: 6, alignSelf: 'flex-start' },
+  list: { borderTopWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1 },
+  rowMain: { flex: 1, gap: 4 },
+  number: { fontSize: 14 },
   primaryButton: { minHeight: ControlSize.primary, borderRadius: Radius.control, paddingHorizontal: Spacing.four, alignItems: 'center', justifyContent: 'center' },
   secondaryAction: { minHeight: 44, borderWidth: 1, borderRadius: Radius.control, justifyContent: 'center', alignItems: 'center', paddingVertical: Spacing.small },
 });

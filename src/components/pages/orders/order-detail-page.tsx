@@ -1,16 +1,22 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { formatPrice } from '@/components/shared/catalog/catalog-products';
 import { Choice } from '@/components/shared/forms/choice';
-import { SideMenu } from '@/components/shared/navigation/side-menu';
+import { AppHeader } from '@/components/shared/navigation/app-header';
+import { OrderTimeline } from '@/components/shared/ticket/order-timeline';
+import { Receipt } from '@/components/shared/ticket/receipt';
+import { ReceiptRow } from '@/components/shared/ticket/receipt-row';
+import { Icon } from '@/components/shared/ui/icon';
+import { ListRow } from '@/components/shared/ui/list-row';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
-import { LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { Fonts, Gutter, LoginTypography, MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useTheme } from '@/hooks/use-theme';
-import { formatOrderDate, getOrderStatusLabel, getTrackingLabel, getTrackingTimeline, loadOrderDetail, type OrderDetail } from '@/services/order-status';
+import { formatOrderDate, getTrackingLabel, getTrackingTimeline, loadOrderDetail, type OrderDetail } from '@/services/order-status';
 
 export function OrderDetailPage() {
   const theme = useTheme();
@@ -34,13 +40,13 @@ export function OrderDetailPage() {
   }, [api, numericId, attempt]);
 
   if (loading) {
-    return <ThemedView style={styles.root}><SafeAreaView style={styles.root}><View style={styles.centered}><SideMenu /><ThemedText style={LoginTypography.body}>Chargement du suivi…</ThemedText></View></SafeAreaView></ThemedView>;
+    return <ThemedView style={styles.root}><SafeAreaView style={styles.root}><View style={styles.centered}><AppHeader back padded={false} /><ThemedText style={LoginTypography.body}>Chargement du suivi…</ThemedText></View></SafeAreaView></ThemedView>;
   }
 
   if (error) {
     return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
       <View style={styles.centered}>
-        <SideMenu />
+        <AppHeader back padded={false} />
         <ThemedText accessibilityRole="header" style={LoginTypography.title}>Suivi indisponible</ThemedText>
         <ThemedText style={LoginTypography.body}>{error}</ThemedText>
         <Choice label="Réessayer" onPress={() => setAttempt(value => value + 1)} />
@@ -51,7 +57,7 @@ export function OrderDetailPage() {
   if (!order) {
     return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
       <View style={styles.centered}>
-        <SideMenu />
+        <AppHeader back padded={false} />
         <ThemedText accessibilityRole="header" style={LoginTypography.title}>Commande introuvable</ThemedText>
         <ThemedText style={LoginTypography.body}>Cette commande n’est plus disponible dans l’historique.</ThemedText>
         <Choice label="Retour à l’historique" onPress={() => router.canGoBack() ? router.back() : router.replace('/orders')} />
@@ -63,129 +69,56 @@ export function OrderDetailPage() {
   const tracking = getTrackingLabel(order);
 
   return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
+    <AppHeader back onBack={() => router.canGoBack() ? router.back() : router.replace('/orders')} />
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <SideMenu />
-      <View style={styles.headerRow}>
-        <Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace('/orders')} style={[styles.backButton, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-          <ThemedText style={LoginTypography.button}>← Retour</ThemedText>
-        </Pressable>
+      <View style={styles.head}>
+        <ThemedText style={Type.label} themeColor="textMuted">Commande</ThemedText>
+        <ThemedText accessibilityRole="header" style={styles.number}>{order.orderNumber}</ThemedText>
+        <ThemedText style={Type.small} themeColor="textSecondary">Passée le {formatOrderDate(order.createdAt)} · {order.itemCount} article{order.itemCount > 1 ? 's' : ''} · <ThemedText style={[Type.mono, { color: theme.text }]}>{formatPrice(order.totalInclTax)}</ThemedText></ThemedText>
+        {order.status === 'CANCELLED' && <View style={[styles.cancelled, { backgroundColor: theme.dangerSoft }]}><ThemedText style={Type.small} themeColor="danger">Commande annulée</ThemedText></View>}
       </View>
 
-      <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-        <ThemedText style={LoginTypography.label} themeColor="textMuted">{order.orderNumber}</ThemedText>
-        <View style={styles.titleRow}>
-          <ThemedText accessibilityRole="header" style={LoginTypography.title}>Suivi de commande</ThemedText>
-          <StatusBadge status={order.status} />
-        </View>
-        <ThemedText themeColor="textSecondary" style={LoginTypography.body}>{formatOrderDate(order.createdAt)}</ThemedText>
-      </View>
+      {order.status !== 'CANCELLED' && <OrderTimeline steps={timeline} hints={{
+        IN_PREPARATION: 'On emballe vos articles',
+        SHIPPED: order.trackingNumber ? 'Colis remis au transporteur' : 'Transporteur et suivi à venir',
+        DELIVERED: 'Date donnée à l’expédition',
+      }} />}
 
-      <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-        <ThemedText style={LoginTypography.label} themeColor="textMuted">État actuel</ThemedText>
-        <ThemedText style={LoginTypography.lead}>{getOrderStatusLabel(order.status)}</ThemedText>
-        <View style={styles.timeline}>
-          {timeline.map((step, index) => (
-            <View key={step.key} style={styles.timelineRow}>
-              <View style={styles.timelineIndicatorWrapper}>
-                <View style={[styles.timelineIndicator, {
-                  backgroundColor: step.state === 'complete' ? theme.accent : step.state === 'current' ? theme.backgroundSelected : theme.background,
-                  borderColor: step.state === 'upcoming' ? theme.borderStrong : theme.accent,
-                }]} />
-                {index < timeline.length - 1 && <View style={[styles.timelineLine, { backgroundColor: step.state === 'complete' || step.state === 'current' ? theme.borderStrong : theme.border }]} />}
-              </View>
-              <View style={styles.timelineText}>
-                <ThemedText style={LoginTypography.body}>{step.label}</ThemedText>
-                {!!step.date && <ThemedText style={LoginTypography.body} themeColor="textSecondary">{step.date}</ThemedText>}
-              </View>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-        <ThemedText style={LoginTypography.label} themeColor="textMuted">Livraison</ThemedText>
-        <ThemedText style={LoginTypography.body}>Mode : {order.deliveryMode}</ThemedText>
-        {!!tracking && <ThemedText style={LoginTypography.body}>Suivi : {tracking}</ThemedText>}
-        <ThemedText style={LoginTypography.body}>Adresse : {order.shippingAddress}</ThemedText>
-      </View>
-
-      <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-        <ThemedText style={LoginTypography.label} themeColor="textMuted">Articles</ThemedText>
-        {order.items.map(item => (
-          <View key={`${order.id}-${item.name}`} style={styles.itemRow}>
-            <View style={styles.itemInfo}>
-              <ThemedText style={LoginTypography.body}>{item.name}</ThemedText>
-              <ThemedText themeColor="textSecondary" style={LoginTypography.body}>Qté : {item.quantity}</ThemedText>
-            </View>
-            <ThemedText style={LoginTypography.body}>{item.price.toFixed(2).replace('.', ',')} €</ThemedText>
+      <View style={[styles.links, { borderTopColor: theme.border }]}>
+        {!!order.invoiceUrl && <ListRow icon="receipt" label="Facture" onPress={() => void Linking.openURL(order.invoiceUrl!)} />}
+        <View style={[styles.delivery, { borderBottomColor: theme.border }]} accessible accessibilityLabel={`Livraison ${order.deliveryMode}. ${tracking ?? ''}. ${order.shippingAddress}`}>
+          <Icon name="truck" size={22} color={theme.text} />
+          <View style={styles.deliveryText}>
+            <ThemedText style={[Type.body, styles.strong]}>Livraison · {order.deliveryMode}</ThemedText>
+            {!!tracking && <ThemedText style={Type.mono} themeColor="textSecondary">{tracking}</ThemedText>}
+            <ThemedText style={Type.small} themeColor="textSecondary">{order.shippingAddress}</ThemedText>
           </View>
-        ))}
-        <View style={styles.totalBox}>
-          <ThemedText style={LoginTypography.body}>Total</ThemedText>
-          <ThemedText style={LoginTypography.lead}>{order.totalInclTax.toFixed(2).replace('.', ',')} €</ThemedText>
         </View>
+        <ListRow icon="chat" label="Un souci ? Contacter le SAV" onPress={() => router.navigate({ pathname: '/support/new', params: { orderId: String(order.id), orderNumber: order.orderNumber } })} />
       </View>
 
-      <View style={styles.footerActions}>
-        {!!order.invoiceUrl && <Pressable accessibilityRole="button" accessibilityLabel={`Voir la facture de la commande ${order.orderNumber}`} onPress={() => void Linking.openURL(order.invoiceUrl!)} style={({ pressed }) => [styles.primaryButton, { backgroundColor: theme.accent, opacity: pressed ? 0.9 : 1 }]}>
-          <ThemedText themeColor="onAccent" style={LoginTypography.button}>Voir la facture</ThemedText>
-        </Pressable>}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Contacter le SAV pour la commande ${order.orderNumber}`}
-          onPress={() =>
-            router.navigate({
-              pathname: '/support/new',
-              params: {
-                orderId: String(order.id),
-                orderNumber: order.orderNumber,
-              },
-            })
-          }
-          style={({ pressed }) => [
-            styles.secondaryButton,
-            { backgroundColor: theme.background, borderColor: theme.borderStrong, opacity: pressed ? 0.78 : 1 },
-          ]}
-        >
-          <ThemedText style={LoginTypography.button}>Contacter le SAV</ThemedText>
-        </Pressable>
+      <View style={styles.block}>
+        <ThemedText accessibilityRole="header" style={Type.heading}>Articles</ThemedText>
+        <Receipt torn="both" style={styles.receipt}>
+          {order.items.map((item, index) => <ReceiptRow key={`${order.id}-${index}`} label={item.quantity > 1 ? `${item.name} × ${item.quantity}` : item.name} value={formatPrice(item.price)} />)}
+          <ReceiptRow label="Total TTC" value={formatPrice(order.totalInclTax)} total />
+        </Receipt>
       </View>
     </ScrollView>
   </SafeAreaView></ThemedView>;
 }
 
-function StatusBadge({ status }: { status: OrderDetail['status'] }) {
-  const theme = useTheme();
-  const palette: Record<OrderDetail['status'], { background: string; text: string }> = {
-    NEW: { background: theme.backgroundElement, text: theme.text },
-    IN_PREPARATION: { background: '#F3EAD9', text: '#7A4C0F' },
-    SHIPPED: { background: '#E8F5F0', text: '#1F6E52' },
-    DELIVERED: { background: '#EAF7EE', text: '#185B3A' },
-    CANCELLED: { background: '#FDECEA', text: theme.danger },
-  };
-
-  return <View style={[styles.badge, { backgroundColor: palette[status].background }]}><ThemedText style={LoginTypography.label}>{getOrderStatusLabel(status)}</ThemedText></View>;
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1 },
   centered: { flex: 1, justifyContent: 'center', gap: 24, padding: 24 },
-  content: { padding: 16, gap: 20, maxWidth: 1200, width: '100%', alignSelf: 'center', paddingBottom: 32 },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  backButton: { borderWidth: 1, borderRadius: Radius.control, paddingHorizontal: 12, paddingVertical: 8, minHeight: 40 },
-  card: { borderWidth: 1, borderRadius: Radius.card, padding: 16, gap: 12 },
-  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  badge: { borderRadius: Radius.pill, paddingHorizontal: 10, paddingVertical: 6, alignSelf: 'flex-start' },
-  timeline: { gap: 12, paddingTop: 8 },
-  timelineRow: { flexDirection: 'row', gap: 12 },
-  timelineIndicatorWrapper: { alignItems: 'center', width: 18 },
-  timelineIndicator: { width: 12, height: 12, borderWidth: 2, borderRadius: 999 },
-  timelineLine: { width: 2, height: 28, marginTop: 4 },
-  timelineText: { flex: 1, gap: 2 },
-  itemRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1 },
-  itemInfo: { flex: 1, gap: 4 },
-  totalBox: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, paddingTop: 12, marginTop: 8 },
-  footerActions: { paddingTop: 8, gap: 12 },
-  primaryButton: { minHeight: 52, borderRadius: Radius.control, justifyContent: 'center', alignItems: 'center', paddingVertical: Spacing.small },
-  secondaryButton: { minHeight: 48, borderWidth: 1, borderRadius: Radius.control, justifyContent: 'center', alignItems: 'center', paddingVertical: Spacing.small },
+  content: { paddingHorizontal: Gutter, paddingBottom: Spacing.five, gap: Spacing.four, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' },
+  head: { gap: 4 },
+  number: { fontFamily: Fonts.monoStrong, fontSize: 24, lineHeight: 30, letterSpacing: -0.5 },
+  cancelled: { alignSelf: 'flex-start', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, marginTop: 6 },
+  links: { borderTopWidth: 1 },
+  delivery: { flexDirection: 'row', gap: 14, paddingVertical: 14, borderBottomWidth: 1 },
+  deliveryText: { flex: 1, gap: 2 },
+  strong: { fontWeight: '500' },
+  block: { gap: Spacing.small },
+  receipt: { marginHorizontal: -6 },
 });

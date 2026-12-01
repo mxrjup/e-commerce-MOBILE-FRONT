@@ -48,7 +48,6 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   badgeText: {
-    fontFamily: 'Manrope',
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '600',

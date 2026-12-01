@@ -170,7 +170,6 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   badgeText: {
-    fontFamily: 'Manrope',
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '600',
@@ -179,7 +178,6 @@ const styles = StyleSheet.create({
     gap: Spacing.half,
   },
   recipient: {
-    fontFamily: 'Manrope',
     fontSize: 15,
     fontWeight: '600',
     lineHeight: 22,
@@ -213,7 +211,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,

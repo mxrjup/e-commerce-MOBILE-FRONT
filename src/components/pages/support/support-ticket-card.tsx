@@ -95,7 +95,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   subject: {
-    fontFamily: 'Manrope',
     fontSize: 16,
     fontWeight: '600',
     lineHeight: 23,
@@ -108,7 +107,6 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   orderTagText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     fontWeight: '600',
     lineHeight: 18,
@@ -122,7 +120,6 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.one,
   },
   footerText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     lineHeight: 19,
   },
