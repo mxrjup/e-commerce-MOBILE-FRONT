@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useW
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LoginBrand } from '@/components/shared/brand/login-brand';
-import { Choice } from '@/components/shared/forms/choice';
+import { IconButton } from '@/components/shared/navigation/app-header';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
 import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
@@ -53,7 +53,7 @@ export function AuthShell({ mode, eyebrow, title, subtitle, onSwitchMode, childr
 
               <View style={[styles.main, wide && styles.mainWide]}>
                 <View style={styles.backButton}>
-                  <Choice label="←" accessibilityLabel="Retour à l'accueil" onPress={() => router.replace('/home')} />
+                  <IconButton icon="back" label="Retour à l'accueil" onPress={() => router.replace('/home')} />
                 </View>
 
                 <View style={styles.topbar}>
@@ -99,7 +99,7 @@ export function AuthShell({ mode, eyebrow, title, subtitle, onSwitchMode, childr
                 </View>
 
                 <View style={[styles.footer, { borderColor: theme.border }]}>
-                  <ThemedText style={LoginTypography.body} themeColor="textSecondary">LOG</ThemedText>
+                  <ThemedText style={LoginTypography.body} themeColor="textSecondary">log.</ThemedText>
                   <ThemedText style={LoginTypography.body} themeColor="textMuted">Espace client</ThemedText>
                 </View>
               </View>

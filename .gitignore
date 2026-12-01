@@ -84,3 +84,8 @@ npm-debug.log*
 ### OS ###
 .DS_Store
 Thumbs.db
+
+# Impeccable : fichiers de travail (maquettes, captures, questions). Seuls surfaces/ et la config se commitent.
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/questions/

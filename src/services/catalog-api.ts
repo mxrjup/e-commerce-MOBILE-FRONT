@@ -69,8 +69,8 @@ export function createCatalogApi(client: Pick<ReturnType<typeof createApiClient>
     if (!slug.trim() || slug === '.' || slug === '..') throw new Error('Produit invalide.');
     return parseProductDetail(await client.get<unknown>(`/api/catalog/products/${encodeURIComponent(slug)}`, { auth: false, signal }));
   }
-  async function products(filters: ProductFilters = {}, page = 0, signal?: AbortSignal) {
-    return parseProductList(await client.get<unknown>(productListPath(filters, page), { auth: false, signal }));
+  async function products(filters: ProductFilters = {}, page = 0, signal?: AbortSignal, size = 12) {
+    return parseProductList(await client.get<unknown>(productListPath(filters, page, size), { auth: false, signal }));
   }
   return { list, detail, product, products };
 }

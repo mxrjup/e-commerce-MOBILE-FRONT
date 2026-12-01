@@ -1,13 +1,16 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NotificationItemCard } from '@/components/pages/notifications/notification-item-card';
-import { SideMenu } from '@/components/shared/navigation/side-menu';
+import { AppHeader } from '@/components/shared/navigation/app-header';
+import { Button } from '@/components/shared/ui/button';
+import { Chip } from '@/components/shared/ui/chip';
+import { ListRow } from '@/components/shared/ui/list-row';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ThemedView } from '@/components/shared/ui/themed-view';
-import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { Gutter, MaxContentWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
@@ -140,299 +143,60 @@ export function NotificationsPage() {
     }
   }
 
-  return (
-    <ThemedView style={styles.root}>
-      <SafeAreaView style={styles.root}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <SideMenu />
+  return <ThemedView style={styles.root}><SafeAreaView style={styles.root}>
+    <AppHeader back />
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View style={[styles.head, styles.gutter]}>
+        <ThemedText accessibilityRole="header" style={Type.title}>Notifications</ThemedText>
+        <ThemedText style={Type.body} themeColor="textSecondary">Vos commandes, les baisses de prix et les retours en stock que vous suivez.</ThemedText>
+      </View>
 
-          <View style={styles.pageHeader}>
-            <ThemedText accessibilityRole="header" style={LoginTypography.title}>
-              Notifications
-            </ThemedText>
-            <ThemedText themeColor="textSecondary" style={LoginTypography.body}>
-              Suivez vos alertes de prix, retours en stock et mises à jour de commande.
-            </ThemedText>
+      {!user && ready ? <View style={[styles.block, styles.gutter]}>
+        <ThemedText style={Type.body} themeColor="textSecondary">Connectez-vous pour consulter vos notifications et configurer vos alertes.</ThemedText>
+        <Button label="Se connecter" onPress={() => router.navigate('/login')} />
+      </View> : loading || !ready ? <ThemedText style={[Type.body, styles.gutter]} themeColor="textSecondary">Chargement de vos notifications…</ThemedText>
+        : loadError ? <View style={[styles.block, styles.gutter]}>
+          <ThemedText style={Type.body} themeColor="danger">{loadError}</ThemedText>
+          <Button variant="secondary" label="Réessayer" onPress={retryLoad} />
+        </View> : <>
+          <View style={[styles.gutter, styles.alerts, { borderColor: theme.border }]}>
+            <ListRow icon="bell" label="Produits suivis" detail="Prix, stock" onPress={() => router.navigate('/notifications/alerts')} />
           </View>
-
-          {!user && ready ? (
-            <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-              <ThemedText style={LoginTypography.body}>
-                Connectez-vous pour consulter vos notifications et configurer vos alertes.
-              </ThemedText>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.navigate('/login')}
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  { backgroundColor: theme.accent },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <ThemedText style={[LoginTypography.button, { color: theme.onAccent }]}>
-                  Se connecter
-                </ThemedText>
-              </Pressable>
-            </View>
-          ) : loading || !ready ? (
-            <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-              <ThemedText style={LoginTypography.body}>Chargement de vos notifications…</ThemedText>
-            </View>
-          ) : loadError ? (
-            <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-              <ThemedText style={[LoginTypography.body, { color: theme.danger }]}>{loadError}</ThemedText>
-              <Pressable
-                accessibilityRole="button"
-                onPress={retryLoad}
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  { backgroundColor: theme.background, borderColor: theme.borderStrong },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <ThemedText style={styles.buttonText}>Réessayer</ThemedText>
-              </Pressable>
-            </View>
-          ) : (
-            <>
-              <View style={[styles.alertsBanner, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-                <View style={styles.alertsBannerText}>
-                  <ThemedText style={LoginTypography.label} themeColor="textMuted">
-                    Alertes catalogue
-                  </ThemedText>
-                  <ThemedText style={LoginTypography.body}>
-                    Configurez des alertes de baisse de prix ou de retour en stock sur vos produits.
-                  </ThemedText>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Configurer mes alertes prix et retour en stock"
-                  onPress={() => router.navigate('/notifications/alerts')}
-                  style={({ pressed }) => [
-                    styles.primaryCompactButton,
-                    { backgroundColor: theme.accent },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <ThemedText style={[styles.primaryCompactText, { color: theme.onAccent }]}>
-                    Configurer mes alertes
-                  </ThemedText>
-                </Pressable>
-              </View>
-
-              <View style={styles.toolbar}>
-                <View style={styles.filters}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: !unreadOnly }}
-                    onPress={() => setUnreadOnly(false)}
-                    style={({ pressed }) => [
-                      styles.filterChip,
-                      {
-                        backgroundColor: !unreadOnly ? theme.accent : theme.background,
-                        borderColor: !unreadOnly ? theme.accent : theme.borderStrong,
-                      },
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <ThemedText
-                      style={[
-                        styles.chipText,
-                        { color: !unreadOnly ? theme.onAccent : theme.text },
-                      ]}
-                    >
-                      {`Toutes (${allNotifications.length})`}
-                    </ThemedText>
-                  </Pressable>
-
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: unreadOnly }}
-                    onPress={() => setUnreadOnly(true)}
-                    style={({ pressed }) => [
-                      styles.filterChip,
-                      {
-                        backgroundColor: unreadOnly ? theme.accent : theme.background,
-                        borderColor: unreadOnly ? theme.accent : theme.borderStrong,
-                      },
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <ThemedText
-                      style={[
-                        styles.chipText,
-                        { color: unreadOnly ? theme.onAccent : theme.text },
-                      ]}
-                    >
-                      {`Non lues (${unreadCount})`}
-                    </ThemedText>
-                  </Pressable>
-                </View>
-
-                {unreadCount > 0 && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Marquer toutes les notifications comme lues"
-                    accessibilityState={{ disabled: actionBusy, busy: actionBusy }}
-                    disabled={actionBusy}
-                    onPress={() => void handleMarkAllRead()}
-                    style={({ pressed }) => [
-                      styles.secondaryButton,
-                      { backgroundColor: theme.background, borderColor: theme.borderStrong },
-                      (pressed || actionBusy) && styles.pressed,
-                    ]}
-                  >
-                    <ThemedText style={styles.buttonText}>Tout marquer comme lu</ThemedText>
-                  </Pressable>
-                )}
-              </View>
-
-              {!!actionSuccess && (
-                <View
-                  accessibilityLiveRegion="polite"
-                  style={[styles.banner, { backgroundColor: theme.okSoft }]}
-                >
-                  <ThemedText style={[LoginTypography.body, { color: theme.ok }]}>
-                    {actionSuccess}
-                  </ThemedText>
-                </View>
-              )}
-
-              {!!actionError && (
-                <View
-                  accessibilityLiveRegion="polite"
-                  style={[styles.banner, { backgroundColor: theme.dangerSoft }]}
-                >
-                  <ThemedText style={[LoginTypography.body, { color: theme.danger }]}>
-                    {actionError}
-                  </ThemedText>
-                </View>
-              )}
-
-              {visibleNotifications.length === 0 ? (
-                <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                  <ThemedText style={LoginTypography.body} themeColor="textSecondary">
-                    {unreadOnly
-                      ? 'Vous n’avez aucune notification non lue.'
-                      : 'Vous n’avez reçu aucune notification pour le moment.'}
-                  </ThemedText>
-                </View>
-              ) : (
-                visibleNotifications.map((notification) => (
-                  <NotificationItemCard
-                    key={notification.id}
-                    notification={notification}
-                    busy={actionBusy}
-                    onMarkRead={handleMarkRead}
-                  />
-                ))
-              )}
-            </>
-          )}
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
-  );
+          <View style={styles.toolbar}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+              <Chip label={`Toutes (${allNotifications.length})`} selected={!unreadOnly} onPress={() => setUnreadOnly(false)} />
+              <Chip label={`Non lues (${unreadCount})`} selected={unreadOnly} onPress={() => setUnreadOnly(true)} />
+            </ScrollView>
+            {unreadCount > 0 && <Button variant="quiet" label="Tout marquer comme lu" accessibilityLabel="Marquer toutes les notifications comme lues"
+              busy={actionBusy} onPress={() => void handleMarkAllRead()} style={styles.markAll} />}
+          </View>
+          {!!actionSuccess && <View accessibilityLiveRegion="polite" style={[styles.banner, styles.gutterMargin, { backgroundColor: theme.okSoft }]}>
+            <ThemedText style={Type.small} themeColor="ok">{actionSuccess}</ThemedText>
+          </View>}
+          {!!actionError && <View accessibilityLiveRegion="polite" style={[styles.banner, styles.gutterMargin, { backgroundColor: theme.dangerSoft }]}>
+            <ThemedText style={Type.small} themeColor="danger">{actionError}</ThemedText>
+          </View>}
+          {visibleNotifications.length === 0
+            ? <ThemedText style={[Type.body, styles.gutter]} themeColor="textSecondary">{unreadOnly ? 'Vous n’avez aucune notification non lue.' : 'Vous n’avez reçu aucune notification pour le moment.'}</ThemedText>
+            : <View style={[styles.list, { borderTopColor: theme.border }]}>
+              {visibleNotifications.map((notification) => <NotificationItemCard key={notification.id} notification={notification} busy={actionBusy} onMarkRead={handleMarkRead} />)}
+            </View>}
+        </>}
+    </ScrollView>
+  </SafeAreaView></ThemedView>;
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-  },
-  content: {
-    padding: Spacing.three,
-    gap: Spacing.four,
-    maxWidth: 800,
-    width: '100%',
-    alignSelf: 'center',
-    paddingBottom: Spacing.five,
-  },
-  pageHeader: {
-    gap: Spacing.two,
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.three,
-  },
-  alertsBanner: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.small,
-  },
-  alertsBannerText: {
-    gap: Spacing.one,
-  },
-  toolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.small,
-    flexWrap: 'wrap',
-  },
-  filters: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    flexWrap: 'wrap',
-  },
-  filterChip: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chipText: {
-    fontFamily: 'Manrope',
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
-  },
-  banner: {
-    borderRadius: Radius.panel,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.small,
-  },
-  primaryButton: {
-    minHeight: ControlSize.primary,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryCompactButton: {
-    minHeight: ControlSize.input,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-  },
-  primaryCompactText: {
-    fontFamily: 'Manrope',
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  secondaryButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonText: {
-    fontFamily: 'Manrope',
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
-  },
-  pressed: {
-    opacity: 0.78,
-  },
+  root: { flex: 1 },
+  content: { gap: Spacing.three, paddingBottom: Spacing.five, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' },
+  gutter: { paddingHorizontal: Gutter },
+  gutterMargin: { marginHorizontal: Gutter },
+  head: { gap: Spacing.one },
+  block: { gap: Spacing.small },
+  alerts: { borderTopWidth: 1 },
+  toolbar: { gap: Spacing.two },
+  filters: { gap: 8, paddingHorizontal: Gutter },
+  markAll: { alignSelf: 'flex-start', marginLeft: Gutter - 8 },
+  banner: { borderRadius: Radius.control, padding: 12 },
+  list: { borderTopWidth: 1 },
 });

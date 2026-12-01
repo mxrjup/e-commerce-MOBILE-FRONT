@@ -2,29 +2,31 @@ import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Choice } from '@/components/shared/forms/choice';
 import { ThemedText } from '@/components/shared/ui/themed-text';
-import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { ControlSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
 import { ApiError, getApiErrorMessage } from '@/services/api-client';
 import { createProductReviewsApi, reviewCommentLimit, type ProductReviewPage, type ReviewInput } from '@/services/product-reviews-api';
-import { ProductLink } from '@/components/shared/catalog/catalog-products';
+import { ProductGrid } from '@/components/shared/catalog/catalog-products';
+import { Icon } from '@/components/shared/ui/icon';
 import type { ProductCard } from '@/services/product-list';
 
 const ratings = [1, 2, 3, 4, 5];
 const ratingFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' });
 
-function Stars({ rating }: { rating: number }) {
-  return <ThemedText themeColor="accent" accessibilityLabel={`${ratingFormat.format(rating)} sur 5`}>
-    {ratings.map(star => star <= Math.round(rating) ? '★' : '☆').join('')}
-  </ThemedText>;
+function Stars({ rating, size = 15 }: { rating: number; size?: number }) {
+  const theme = useTheme();
+  return <View accessible accessibilityLabel={`${ratingFormat.format(rating)} sur 5`} style={styles.stars}>
+    {ratings.map(star => <Icon key={star} name="star" size={size} color={theme.text} filled={star <= Math.round(rating)} strokeWidth={1.5} />)}
+  </View>;
 }
 
 export function ProductSection({ title, children }: { title: string; children: ReactNode }) {
   const theme = useTheme();
   return <View style={[styles.section, { borderTopColor: theme.border }]}>
-    <ThemedText accessibilityRole="header" style={LoginTypography.lead}>{title}</ThemedText>
+    <ThemedText accessibilityRole="header" style={Type.heading}>{title}</ThemedText>
     {children}
   </View>;
 }
@@ -63,20 +65,23 @@ export function ProductReviews({ slug }: { slug: string }) {
     </>}
     {data && <>
       {data.averageRating !== null && <View style={styles.row}>
-        <Stars rating={data.averageRating} />
-        <ThemedText style={LoginTypography.button}>{ratingFormat.format(data.averageRating)} / 5</ThemedText>
+        <ThemedText testID="product-average-rating" style={styles.average}>{ratingFormat.format(data.averageRating)}</ThemedText>
+        <View style={styles.averageSide}>
+          <Stars rating={data.averageRating} size={16} />
+          <ThemedText style={Type.small} themeColor="textMuted">{data.totalReviews} avis</ThemedText>
+        </View>
       </View>}
-      <ThemedText themeColor="textSecondary">{data.totalReviews} avis</ThemedText>
+      {data.averageRating === null && <ThemedText style={Type.small} themeColor="textMuted">{data.totalReviews} avis</ThemedText>}
       {data.totalReviews === 0 && <ThemedText>Aucun avis pour ce produit.</ThemedText>}
       {data.totalReviews > 0 && <Choice
         label={showReviews ? 'Masquer les avis' : `Afficher les avis (${data.totalReviews})`}
         onPress={() => setShowReviews(shown => !shown)} />}
       {showReviews && data.reviews.map(review => <View key={review.id} style={[styles.review, { borderColor: theme.border }]}>
         <View style={styles.row}>
-          <Stars rating={review.rating} />
-          <ThemedText themeColor="textSecondary">{dateFormat.format(new Date(review.createdAt))}</ThemedText>
+          <Stars rating={review.rating} size={13} />
+          <ThemedText style={Type.mono} themeColor="textMuted">{dateFormat.format(new Date(review.createdAt))}</ThemedText>
         </View>
-        {review.comment && <ThemedText>{review.comment}</ThemedText>}
+        {review.comment && <ThemedText style={Type.body} themeColor="textSecondary">{review.comment}</ThemedText>}
       </View>)}
       {showReviews && <View style={styles.row}>
         {data.page > 0 && <Choice label="Avis précédents" onPress={() => setRequest({ page: data.page - 1 })} />}
@@ -88,7 +93,7 @@ export function ProductReviews({ slug }: { slug: string }) {
       const saved = await api.save(slug, review);
       setRequest({ page: 0 });
       return saved;
-    }} /> : ready && <ThemedText themeColor="textSecondary">Connectez-vous pour donner votre avis.</ThemedText>}
+    }} /> : ready && <ThemedText style={Type.small} themeColor="textMuted">Connectez-vous pour donner votre avis.</ThemedText>}
   </ProductSection>;
 }
 
@@ -142,18 +147,18 @@ function ReviewForm({ onSave, loadMine }: {
   }
 
   return <View style={[styles.review, { borderColor: theme.border }]}>
-    <ThemedText style={LoginTypography.button}>Votre avis</ThemedText>
+    <ThemedText style={Type.button}>Votre avis</ThemedText>
     <View style={styles.row}>{ratings.map(star => <Pressable key={star} accessibilityRole="button"
       accessibilityLabel={`${star} ${star === 1 ? 'étoile' : 'étoiles'} sur 5`}
       accessibilityState={{ selected: star === rating, disabled: saving }} disabled={saving}
       onPress={() => { setRating(star); touched.current = true; setMessage(''); }} style={styles.starButton}>
-      <ThemedText themeColor="accent" style={styles.star}>{star <= rating ? '★' : '☆'}</ThemedText>
+      <Icon name="star" size={28} color={star <= rating ? theme.accent : theme.borderStrong} filled={star <= rating} strokeWidth={1.5} />
     </Pressable>)}</View>
-    <ThemedText>Commentaire</ThemedText>
+    <ThemedText style={Type.small} themeColor="textSecondary">Commentaire</ThemedText>
     <TextInput accessibilityLabel="Commentaire" value={comment}
       onChangeText={text => { setComment(text); touched.current = true; setMessage(''); }} multiline maxLength={reviewCommentLimit} editable={!saving}
-      style={[LoginTypography.body, styles.input, { borderColor: theme.borderStrong, color: theme.text }]} />
-    <ThemedText themeColor="textSecondary">{comment.length} / {reviewCommentLimit}</ThemedText>
+      style={[Type.body, styles.input, { borderColor: theme.borderStrong, color: theme.text }]} />
+    <ThemedText style={[Type.mono, styles.counter]} themeColor="textMuted">{comment.length} / {reviewCommentLimit}</ThemedText>
     <Choice label={saving ? 'Enregistrement…' : saved ? 'Mettre à jour mon avis' : 'Enregistrer mon avis'}
       onPress={save} disabled={saving || rating === 0 || !comment.trim() || comment.length > reviewCommentLimit} />
     {!!message && <ThemedText accessibilityLiveRegion="polite">{message}</ThemedText>}
@@ -164,16 +169,19 @@ function ReviewForm({ onSave, loadMine }: {
 export function ProductAccessories({ accessories }: { accessories: ProductCard[] }) {
   if (!accessories.length) return null;
   return <ProductSection title="Accessoires associés">
-    <View style={styles.accessories}>{accessories.map(product => <ProductLink key={product.id} product={product} compact />)}</View>
+    <View style={styles.accessories}><ProductGrid products={accessories} compact /></View>
   </ProductSection>;
 }
 
 const styles = StyleSheet.create({
   section: { borderTopWidth: 1, paddingTop: Spacing.four, gap: Spacing.small },
-  accessories: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  accessories: { marginHorizontal: 0 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
+  stars: { flexDirection: 'row', gap: 1 },
+  average: { fontFamily: Type.moneyLarge.fontFamily, fontSize: 34, lineHeight: 40 },
+  averageSide: { gap: 2 },
   review: { borderTopWidth: 1, paddingTop: Spacing.small, gap: Spacing.two },
   starButton: { minWidth: ControlSize.touch, minHeight: ControlSize.touch, justifyContent: 'center', alignItems: 'center' },
-  star: { fontSize: 26, lineHeight: 30 },
   input: { borderWidth: 1, borderRadius: Radius.control, padding: Spacing.small, minHeight: 96, textAlignVertical: 'top' },
+  counter: { fontSize: 11, textAlign: 'right' },
 });

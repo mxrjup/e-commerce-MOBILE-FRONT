@@ -4,7 +4,7 @@ import { Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindow
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Choice } from '@/components/shared/forms/choice';
 import { ThemedText } from '@/components/shared/ui/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { clampZoom } from './product-logic';
 
@@ -72,32 +72,28 @@ export function ProductGallery({ images, title }: { images: string[]; title: str
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const uri = images[index];
-  if (!uri) return <View style={[styles.empty, { backgroundColor: theme.backgroundElement }]}><ThemedText>Aucune image disponible</ThemedText></View>;
+  if (!uri) return <View style={[styles.empty, { backgroundColor: theme.backgroundElement }]}><ThemedText themeColor="textMuted">Aucune image disponible</ThemedText></View>;
   const navigation = <View style={styles.controls}>
     <Choice label="Précédente" disabled={index === 0} onPress={() => setIndex(n => n - 1)} />
-    <ThemedText accessibilityLiveRegion="polite">{index + 1} / {images.length}</ThemedText>
+    <ThemedText accessibilityLiveRegion="polite" style={Type.mono}>{index + 1} / {images.length}</ThemedText>
     <Choice label="Suivante" disabled={index === images.length - 1} onPress={() => setIndex(n => n + 1)} />
   </View>;
   return <View style={styles.gallery}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Agrandir l’image ${index + 1} de ${title}`} onPress={() => setOpen(true)}
-      style={[styles.preview, { aspectRatio: width <= 375 ? 1 : 4 / 3, backgroundColor: theme.backgroundElement }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`Agrandir l’image ${index + 1} de ${title}`} accessibilityHint="Ouvre la photo en grand, avec le zoom"
+      onPress={() => setOpen(true)} style={[styles.preview, { height: Math.min(330, width * 0.82) }]}>
       <ProductImage key={uri} uri={uri} label={`${title}, image ${index + 1}`} />
     </Pressable>
-    <ThemedText themeColor="textSecondary">Touchez l’image pour l’agrandir</ThemedText>
-    {images.length > 1 && <>
-      {navigation}
-      <ScrollView horizontal contentContainerStyle={styles.thumbnails}>
-        {images.map((image, i) => <Pressable key={image} accessibilityRole="button" accessibilityLabel={`Voir l’image ${i + 1}`} accessibilityState={{ selected: i === index }} onPress={() => setIndex(i)}
-          style={[styles.thumbnail, { borderColor: i === index ? theme.accent : theme.border, borderWidth: i === index ? 3 : 1 }]}>
-          <ProductImage uri={image} label={`Miniature ${i + 1}`} />
-        </Pressable>)}
-      </ScrollView>
-    </>}
+    {images.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbnails}>
+      {images.map((image, i) => <Pressable key={image} accessibilityRole="button" accessibilityLabel={`Voir l’image ${i + 1}`} accessibilityState={{ selected: i === index }} onPress={() => setIndex(i)}
+        style={[styles.thumbnail, { borderColor: i === index ? theme.accent : theme.border, borderWidth: i === index ? 2 : 1 }]}>
+        <ProductImage uri={image} label={`Miniature ${i + 1}`} />
+      </Pressable>)}
+    </ScrollView>}
     <Modal visible={open} onRequestClose={() => setOpen(false)} animationType="fade">
       <SafeAreaView style={[styles.modal, { backgroundColor: theme.background }]} accessibilityViewIsModal>
         <Choice label="Fermer la galerie" onPress={() => setOpen(false)} />
         {open && <ZoomImage key={uri} uri={uri} title={title} />}
-        {navigation}
+        {images.length > 1 && navigation}
       </SafeAreaView>
     </Modal>
   </View>;
@@ -106,11 +102,11 @@ export function ProductGallery({ images, title }: { images: string[]; title: str
 const styles = StyleSheet.create({
   fill: { width: '100%', height: '100%' },
   gallery: { gap: Spacing.small },
-  preview: { width: '100%', borderRadius: Radius.panel, overflow: 'hidden' },
-  empty: { minHeight: 160, padding: Spacing.four, alignItems: 'center', justifyContent: 'center' },
+  preview: { width: '100%', overflow: 'hidden', paddingHorizontal: Spacing.four },
+  empty: { minHeight: 200, padding: Spacing.four, alignItems: 'center', justifyContent: 'center' },
   controls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
-  thumbnails: { gap: Spacing.two },
-  thumbnail: { width: 64, height: 64, borderRadius: Radius.control, overflow: 'hidden' },
+  thumbnails: { gap: Spacing.two, paddingHorizontal: 20 },
+  thumbnail: { width: 58, height: 58, borderRadius: Radius.control, overflow: 'hidden', padding: 4, backgroundColor: '#FFFFFF' },
   modal: { flex: 1, padding: Spacing.three, gap: Spacing.small },
   viewport: { flex: 1, overflow: 'hidden' },
 });

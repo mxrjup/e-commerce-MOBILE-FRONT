@@ -32,7 +32,9 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
       buttons.push(props);
       return React.createElement(native.Pressable, props);
     } },
-    'react-native-safe-area-context': { SafeAreaView: native.View },
+    'react-native-safe-area-context': { SafeAreaView: native.View, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) },
+    // Icons, leaders and torn edges are drawn with react-native-svg: decorative, not under test.
+    'react-native-svg': (() => { const shape = () => null; return { __esModule: true, default: shape, Svg: shape, Path: shape, Circle: shape, Rect: shape, Line: shape }; })(),
     // A page that loads its data in an effect: its first state can be given (the server render runs no effect),
     // and the updates of its other states are recorded (a retry, for instance).
     ...(deps.initialState ? { react: { ...React, useState: init => init === undefined ? [deps.initialState, () => {}] : [React.useState(init)[0], update => updates.push(update)] } } : {}),
@@ -44,6 +46,7 @@ function screen(state, params = { id: 'test-slug' }, target, deps = {}) {
     'expo-image': { Image: props => { images.push(props); return React.createElement(native.Image, props); } },
     'expo-router': { useLocalSearchParams: () => params, router: {
       replace: path => navigation.push(['replace', path]), push: path => navigation.push(['push', path]),
+      canGoBack: () => false, back: () => navigation.push(['back']),
       navigate: path => navigation.push(['navigate', path]),
     }, usePathname: () => '/', useFocusEffect: () => {} },
   };
@@ -106,8 +109,8 @@ test('HTTP errors and missing products display their own state and a working ret
 
 test('catalogue and existing cart controls use Expo Router destinations', () => {
   const result = screen({ loading: true });
-  result.press('Retour au catalogue');
-  result.press('Voir mon panier');
+  result.labelled('Retour au catalogue').onPress();
+  result.labelled('Voir mon panier').onPress();
   assert.deepEqual(result.navigation, [['replace', '/catalog'], ['push', '/cart']]);
 });
 
@@ -126,20 +129,19 @@ test('successful product renders backend content and starts loading public revie
 test('catalogue card displays real prices and opens the product by slug, not numeric ID', () => {
   const product = { id: 72, slug: 'slug-produit', title: 'Article test', brand: { name: 'Marque' }, category: { name: 'Catégorie' }, priceInclTax: 25, regularPriceInclTax: 30, imageUrl: null, available: false, variantCount: 2 };
   const result = screen({}, {}, { file: 'src/components/shared/catalog/catalog-products.tsx', name: 'ProductLink', props: { product } });
-  for (const text of ['Article test', '25,00', '30,00', 'À partir de', 'Indisponible', 'Image indisponible']) assert.ok(result.html.includes(text), text);
-  result.press('Article test');
+  for (const text of ['Article test', '25,00', '30,00', 'dès', 'Indisponible', 'Image indisponible']) assert.ok(result.html.includes(text), text);
+  result.labelled('Voir Article test').onPress();
   assert.deepEqual(result.navigation, [['push', { pathname: '/product/[id]', params: { id: 'slug-produit' } }]]);
 });
 
-test('search results reuse the catalogue card and open the actual product slug', () => {
+test('search results show the product as a row and open the actual product slug', () => {
   const product = { id: 73, slug: 'produit-recherche', title: 'Produit recherché', brand: { name: 'Marque', slug: 'marque' }, category: { name: 'Catégorie', slug: 'categorie' }, priceInclTax: 25, regularPriceInclTax: 30, imageUrl: null, available: true, variantCount: 2 };
-  const catalog = screen({}, {}, { file: 'src/components/shared/catalog/catalog-products.tsx', name: 'ProductLink', props: { product } });
   const search = screen({}, {}, { file: 'src/components/pages/search/search-product-card.tsx', name: 'SearchProductCard', props: { product } });
-  assert.ok(search.html.includes(catalog.html), 'Search must render the same card as the catalogue');
-  search.press('Voir le produit');
+  for (const text of ['Produit recherché', '25,00', 'dès']) assert.ok(search.html.includes(text), text);
+  search.labelled('Voir Produit recherché').onPress();
   assert.deepEqual(search.navigation, [['push', { pathname: '/product/[id]', params: { id: 'produit-recherche' } }]]);
   const single = screen({}, {}, { file: 'src/components/pages/search/search-product-card.tsx', name: 'SearchProductCard', props: { product: { ...product, variantCount: 1, regularPriceInclTax: null } } });
-  assert.doesNotMatch(single.html, /À partir de|30,00/);
+  assert.doesNotMatch(single.html, /dès|30,00/);
 });
 
 const sellable = (available, extra = {}) => ({ data: {
@@ -171,7 +173,7 @@ test('the add-to-cart button sits in the fixed footer, next to the cart link', (
   assert.ok(result.html.includes('data-testid="product-footer"'), 'Missing footer');
   assert.match(footer, /Ajouter au panier/);
   assert.match(footer, /Voir mon panier/);
-  assert.ok(footer.indexOf('Ajouter au panier') < footer.indexOf('Voir mon panier'), 'The add button comes first');
+  assert.ok(footer.indexOf('Voir mon panier') < footer.indexOf('Ajouter au panier'), 'The cart link sits before the main action, which takes the width');
   assert.equal(result.html.split('Ajouter au panier').length - 1, 1, 'A single add-to-cart button');
 });
 
@@ -199,7 +201,7 @@ test('orders page invites a guest to log in, like the other account pages', () =
   assert.deepEqual(result.navigation.at(-1), ['navigate', '/login']);
 });
 
-test('the order history offers the invoice only when the order has one', () => {
+test('the order history lists the orders and opens each one, the invoice lives on the order page', () => {
   const user = { id: 'abc' };
   const api = { get: async () => [] };
   const orders = mapOrderHistoryResponse([
@@ -210,12 +212,9 @@ test('the order history offers the invoice only when the order has one', () => {
     { api, user, initialState: { user, api, attempt: 0, orders, error: '' } });
   assert.match(result.html, /CMD-2026-000001/);
   assert.match(result.html, /En attente de paiement/);
-  assert.equal(result.html.split('Voir la facture</').length - 1, 1, 'Only the paid order has an invoice button');
-  const invoice = result.labelled('Voir la facture de la commande CMD-2026-000003');
-  assert.ok(invoice, 'Missing invoice button of the paid order');
-  assert.equal(result.labelled('Voir la facture de la commande CMD-2026-000001'), undefined);
-  invoice.onPress();
-  assert.deepEqual(result.opened, ['https://invoice.stripe.com/i/acct_test/live_abc']);
+  assert.doesNotMatch(result.html, /Voir la facture/);
+  result.labelled('Commande CMD-2026-000003, En préparation, 200,11 €').onPress();
+  assert.deepEqual(result.navigation.at(-1), ['navigate', { pathname: '/orders/[id]', params: { id: '3' } }]);
   assert.doesNotMatch(result.html, /example\.com/);
 });
 
@@ -252,13 +251,20 @@ test('the order detail shows the real address, tracking and order date, nothing 
   const shipped = render(mapOrderDetailResponse(base, book));
   assert.match(shipped, /Ada L, 5 rue des Lilas, 75011 Paris, France/);
   assert.match(shipped, /Colissimo · 6A123/);
-  assert.equal(shipped.split('29 novembre 2026').length - 1, 2, 'The order date, in the header and on the first step only');
+  // Visible text only: the screen-reader labels repeat it on purpose.
+  assert.equal(shipped.replace(/ aria-label="[^"]*"/g, '').split('29 novembre 2026').length - 1, 2, 'The order date, in the header and on the first step only');
   assert.doesNotMatch(shipped, /Aujourd|Demain|En cours de livraison|Livraison terminée|mise à jour|Suivi : CMD/);
   const waiting = render(mapOrderDetailResponse({ ...base, status: 'IN_PREPARATION', shippingAddressId: 99, carrier: null, trackingNumber: null }, book));
   assert.match(waiting, /Pas encore expédiée/);
   assert.match(waiting, /Adresse non disponible/);
   const delivered = render(mapOrderDetailResponse({ ...base, status: 'DELIVERED', carrier: null, trackingNumber: null }, book));
   assert.doesNotMatch(delivered, /Suivi :|Pas encore expédiée/);
+  // The invoice, when the order has one, opens from the order page.
+  const api2 = { get: async () => ({}) };
+  const paid = screen({}, { id: '7' }, { file: 'src/components/pages/orders/order-detail-page.tsx', name: 'OrderDetailPage', props: {} },
+    { api: api2, initialState: { id: '7', api: api2, attempt: 0, order: mapOrderDetailResponse({ ...base, invoiceUrl: 'https://invoice.stripe.com/i/acct_test/live_abc' }, book), error: '' } });
+  paid.labelled('Facture').onPress();
+  assert.deepEqual(paid.opened, ['https://invoice.stripe.com/i/acct_test/live_abc']);
 });
 
 const keyboard = (available = true) => sellable(available, {
@@ -320,7 +326,7 @@ test('the accessories of a product are compact catalog cards that open their pro
   const result = screen(sellable(true, { accessories }));
   const section = result.html.slice(result.html.indexOf('Accessoires associés'));
   assert.ok(result.html.includes('Accessoires associés'), 'Missing accessories section');
-  for (const text of ['Housse test', '19,90', 'Câble test', 'À partir de', '9,50', 'Indisponible', 'Image indisponible']) assert.ok(section.includes(text), text);
+  for (const text of ['Housse test', '19,90', 'Câble test', 'dès', '9,50', 'Indisponible', 'Image indisponible']) assert.ok(section.includes(text), text);
   assert.equal(section.split('>Indisponible<').length - 1, 1, 'Only the unavailable accessory says so');
   assert.doesNotMatch(section, /Voir le produit →|Housses/);
   result.labelled('Voir Câble test').onPress();
@@ -430,9 +436,9 @@ test('a signed-in customer follows a price drop or a return to stock from the pr
     const calls = [];
     const api = { post: async (...args) => { calls.push(args); return { id: 1 }; } };
     const result = screen(headset(available), undefined, undefined, { api, user: { sub: 'u1' } });
-    assert.match(result.html, /Être averti/);
+    assert.ok(result.labelled(label), `Missing ${label}`);
     const footer = result.html.slice(result.html.indexOf('data-testid="product-footer"'));
-    assert.doesNotMatch(footer, /Être averti/, 'Not in the fixed footer');
+    assert.doesNotMatch(footer, new RegExp(label), 'Not in the fixed footer');
     result.labelled(label).onPress();
     await tick();
     assert.deepEqual(calls, [['/api/v1/notifications/alerts', { alertType, variantId: 6, productId: 12,
@@ -489,7 +495,7 @@ test('the alerts screen has no variant id form, and points to the product pages 
   const api = { get: async () => [] };
   const page = screen({}, {}, { file: 'src/components/pages/notifications/catalog-alerts-page.tsx', name: 'CatalogAlertsPage', props: {} },
     { api, user, initialState: { user, api, alerts: [alertOf({})], error: '' } });
-  assert.match(page.html, /Créez une alerte depuis la fiche d’un produit\./);
+  assert.match(page.html, /touchez « Être averti » sur sa fiche/);
   assert.doesNotMatch(page.html, /Nouvelle alerte|Identifiant de variante|identifiant/i);
   page.press('Voir le catalogue');
   assert.deepEqual(page.navigation, [['navigate', '/catalog']]);
@@ -545,15 +551,15 @@ const colours = () => sellable(true, {
 
 test('a product link with ?variant= opens the page on that variant', () => {
   const result = screen(colours(), { id: 'test-slug', variant: '13' });
-  assert.match(result.html, /Référence : WH-ARG/);
+  assert.match(result.html, /Réf\. WH-ARG/);
   assert.match(result.html, /378,91/);
-  assert.match(result.html, /Couleur : Argent/);
+  assert.match(result.html, /Couleur : (<[^>]+>)?Argent/);
 });
 
 test('an unknown or invalid ?variant= falls back to the default variant', () => {
   for (const variant of [undefined, '99', 'abc', '0', '-13', '13.5', ['13', '12'], '']) {
     const result = screen(colours(), { id: 'test-slug', variant });
-    assert.match(result.html, /Référence : WH-NOIR/, String(variant));
+    assert.match(result.html, /Réf\. WH-NOIR/, String(variant));
   }
 });
 

@@ -1,6 +1,7 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/shared/ui/icon';
 import { ThemedText } from '@/components/shared/ui/themed-text';
 import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -87,7 +88,7 @@ export function AddressForm({
   }
 
   return (
-    <View style={[styles.panel, { backgroundColor: theme.background, borderColor: theme.borderStrong }]}>
+    <View style={[styles.panel, { backgroundColor: theme.backgroundElement }]}>
       <ThemedText accessibilityRole="header" style={styles.title}>
         {isEditing ? 'Modifier l’adresse' : 'Nouvelle adresse'}
       </ThemedText>
@@ -321,7 +322,7 @@ export function AddressForm({
           ]}
         >
           {isDefault && (
-            <ThemedText style={[styles.checkmark, { color: theme.onAccent }]}>✓</ThemedText>
+            <Icon name="check" size={14} color={theme.onAccent} strokeWidth={2.6} />
           )}
         </View>
         <ThemedText style={LoginTypography.body}>Définir comme adresse par défaut</ThemedText>
@@ -369,24 +370,9 @@ export function AddressForm({
 }
 
 const styles = StyleSheet.create({
-  panel: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.three,
-  },
-  title: {
-    fontFamily: 'Manrope',
-    fontSize: 18,
-    fontWeight: '600',
-    lineHeight: 26,
-    letterSpacing: -0.18,
-  },
-  errorBanner: {
-    borderRadius: Radius.panel,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.small,
-  },
+  panel: { borderRadius: Radius.panel, padding: 16, gap: Spacing.three, },
+  title: { fontSize: 17, fontWeight: '600', lineHeight: 24 },
+  errorBanner: { borderRadius: Radius.control, padding: 12 },
   fieldGroup: {
     gap: Spacing.one,
   },
@@ -400,15 +386,8 @@ const styles = StyleSheet.create({
   cityField: {
     flex: 3,
   },
-  input: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.small,
-    ...LoginTypography.body,
-  },
+  input: { minHeight: ControlSize.input, borderWidth: 1, borderRadius: Radius.control, paddingHorizontal: 14, backgroundColor: '#FFFFFF', ...LoginTypography.body },
   errorText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     lineHeight: 20,
   },
@@ -439,23 +418,9 @@ const styles = StyleSheet.create({
     gap: Spacing.small,
     paddingTop: Spacing.one,
   },
-  primaryButton: {
-    minHeight: ControlSize.primary,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  primaryButton: { minHeight: ControlSize.primary, borderRadius: Radius.pill, paddingHorizontal: Spacing.four, alignItems: 'center', justifyContent: 'center' },
+  secondaryButton: { minHeight: ControlSize.primary, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.three, alignItems: 'center', justifyContent: 'center' },
   secondaryButtonText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,

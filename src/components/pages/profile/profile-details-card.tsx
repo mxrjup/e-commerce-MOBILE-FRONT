@@ -82,7 +82,7 @@ export function ProfileDetailsCard({
   const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim();
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.border }]}>
+    <View style={styles.card}>
       <View style={styles.cardHeader}>
         <ThemedText accessibilityRole="header" style={styles.sectionTitle}>
           Informations personnelles
@@ -309,12 +309,7 @@ export function ProfileDetailsCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: Spacing.three,
-  },
+  card: { gap: Spacing.small },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -322,70 +317,25 @@ const styles = StyleSheet.create({
     gap: Spacing.small,
     flexWrap: 'wrap',
   },
-  sectionTitle: {
-    fontFamily: 'Manrope',
-    fontSize: 18,
-    fontWeight: '600',
-    lineHeight: 26,
-    letterSpacing: -0.18,
-  },
-  readGrid: {
-    gap: Spacing.three,
-  },
-  fieldRead: {
-    gap: Spacing.one,
-  },
-  form: {
-    gap: Spacing.three,
-  },
-  fieldGroup: {
-    gap: Spacing.one,
-  },
-  input: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.small,
-    ...LoginTypography.body,
-  },
-  readOnlyBox: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.small,
-    justifyContent: 'center',
-  },
+  sectionTitle: { fontSize: 20, fontWeight: '600', lineHeight: 26, letterSpacing: -0.4 },
+  readGrid: { borderTopWidth: 1, borderTopColor: '#E4E1DA' },
+  fieldRead: { gap: 2, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#E4E1DA' },
+  form: { gap: Spacing.three },
+  fieldGroup: { gap: Spacing.one },
+  input: { minHeight: ControlSize.input, borderWidth: 1, borderRadius: Radius.control, paddingHorizontal: 14, ...LoginTypography.body },
+  readOnlyBox: { minHeight: ControlSize.input, borderWidth: 1, borderRadius: Radius.control, paddingHorizontal: 14, justifyContent: 'center' },
   errorText: {
-    fontFamily: 'Manrope',
     fontSize: 13,
     lineHeight: 20,
   },
-  banner: {
-    borderRadius: Radius.panel,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.small,
-  },
+  banner: { borderRadius: Radius.control, padding: 12 },
   actions: {
     gap: Spacing.small,
     paddingTop: Spacing.one,
   },
-  primaryButton: {
-    minHeight: ControlSize.primary,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButton: {
-    minHeight: ControlSize.input,
-    borderWidth: 1,
-    borderRadius: Radius.control,
-    paddingHorizontal: Spacing.three,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  primaryButton: { minHeight: ControlSize.primary, borderRadius: Radius.pill, paddingHorizontal: Spacing.four, alignItems: 'center', justifyContent: 'center' },
+  secondaryButton: { minHeight: 40, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   buttonText: {
-    fontFamily: 'Manrope',
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,

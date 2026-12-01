@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/shared/ui/themed-text';
-import { ControlSize, LoginTypography, Radius, Spacing } from '@/constants/theme';
+import { Icon } from '@/components/shared/ui/icon';
+import { ControlSize, Radius, Spacing, Type } from '@/constants/theme';
 import { useApi } from '@/hooks/use-api';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/hooks/use-theme';
@@ -33,11 +34,11 @@ export function ProductAlert({ product, variant }: { product: ProductDetail; var
 
   const label = alertLabel(variant, Boolean(user));
   return <View style={styles.group}>
-    <ThemedText style={LoginTypography.button}>Être averti</ThemedText>
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: sending, busy: sending }}
       disabled={sending} onPress={() => void follow()}
       style={({ pressed }) => [styles.button, { borderColor: theme.borderStrong, opacity: sending ? 0.6 : pressed ? 0.8 : 1 }]}>
-      <ThemedText style={LoginTypography.button}>{label}</ThemedText>
+      <Icon name="bell" size={18} color={theme.text} />
+      <ThemedText style={[Type.small, styles.label]}>{label}</ThemedText>
     </Pressable>
     {!!message && <ThemedText accessibilityLiveRegion="polite" testID="product-alert-message">{message}</ThemedText>}
   </View>;
@@ -45,5 +46,6 @@ export function ProductAlert({ product, variant }: { product: ProductDetail; var
 
 const styles = StyleSheet.create({
   group: { gap: Spacing.two },
-  button: { minHeight: ControlSize.touch, borderWidth: 1, borderRadius: Radius.control, paddingHorizontal: Spacing.three, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
+  button: { minHeight: ControlSize.touch, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.three, flexDirection: 'row', gap: 8, alignItems: 'center', alignSelf: 'flex-start' },
+  label: { fontWeight: '600' },
 });

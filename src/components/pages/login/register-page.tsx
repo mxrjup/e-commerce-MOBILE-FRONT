@@ -18,7 +18,7 @@ export function RegisterPage() {
       mode="register"
       eyebrow="Nouveau membre"
       title={'Créer votre\ncompte.'}
-      subtitle="Rejoignez LOG pour suivre vos commandes et vos paniers"
+      subtitle="Rejoignez log. pour suivre vos commandes et vos paniers"
       onSwitchMode={switchToLogin}>
       <AuthMethods mode="register" onSwitchMode={switchToLogin} />
     </AuthShell>
